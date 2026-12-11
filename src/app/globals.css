@@ -1,26 +1,92 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --background: #0b1120;
+  --surface: #111827;
+  --surface-elevated: #1e293b;
+  --accent: #6366f1;
+  --accent-soft: #818cf8;
+  --foreground: #f8fafc;
+  --muted: #94a3b8;
+  --border: #253247;
+  --selection: #3730a3;
+  --selection-text: #fff;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #f8fafc;
+  --surface: #fff;
+  --surface-elevated: #eef2ff;
+  --accent: #4338ca;
+  --accent-soft: #4338ca;
+  --foreground: #0f172a;
+  --muted: #475569;
+  --border: #a8b4c5;
+  --selection: #c7d2fe;
+  --selection-text: #1e1b4b;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --radius-control: 0.75rem;
+  --radius-panel: 1.75rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-soft);
+    outline-offset: 4px;
+  }
+
+  ::selection {
+    background-color: var(--selection);
+    color: var(--selection-text);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :focus-visible {
+      transition: outline-offset 120ms ease-out;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.landing {
+  background-image: radial-gradient(
+    ellipse at 85% 5%,
+    color-mix(in oklab, var(--accent) 13%, transparent),
+    transparent 42%
+  );
+}
+
+.hero-panel {
+  background: linear-gradient(125deg, var(--surface), var(--background));
+}
+
+@media (width >= 48rem) {
+  .signal-art {
+    position: absolute;
+    inset: 0;
+    background-image: repeating-radial-gradient(
+      circle at 84% 50%,
+      color-mix(in oklab, var(--accent-soft) 27%, transparent) 0 1px,
+      transparent 1px 31px
+    );
+    mask-image: radial-gradient(ellipse at 84% 50%, black, transparent 59%);
+    opacity: 0.72;
+  }
 }
