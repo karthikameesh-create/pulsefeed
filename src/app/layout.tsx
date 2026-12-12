@@ -9,7 +9,10 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "PulseFeed | Personalized Content Intelligence",
+  title: {
+    default: "PulseFeed | Personalized Content Intelligence",
+    template: "%s | PulseFeed",
+  },
   description:
     "PulseFeed is a personalized content intelligence dashboard for news, movie recommendations, and social posts.",
   applicationName: "PulseFeed",
