@@ -10,7 +10,7 @@ export default function TrendingPage() {
     <>
       <PageIntro
         title="Trending"
-        description="An editorial selection of six stories, films, and conversations from the sample feed."
+        description="An editorial selection of six stories, films, and conversations from this sample collection."
         sample
       />
       <section aria-labelledby="trending-selection">

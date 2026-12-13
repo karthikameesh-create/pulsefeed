@@ -8,6 +8,8 @@ Built by Ameesh Karthik for the Software Development Engineer internship assignm
 
 Next.js 16 App Router with Turbopack, Cache Components, and Partial Prefetching. React 19, strict TypeScript 5, Tailwind CSS 4, and Geist power the UI. Redux Toolkit, React Redux, and RTK Query provide the state and data foundations. ESLint, Vitest, React Testing Library, and jsdom support local validation.
 
+The dashboard uses `next/font/local` to load the bundled Geist Latin variable WOFF2 (`src/app/fonts/geist-latin.woff2`, weights 100–900) through `--font-geist-sans`. The SIL Open Font License 1.1 is included in `src/app/fonts/OFL.txt`. Builds require no Google Fonts download.
+
 ## Local development
 
 Use Node.js 24.19.0 and npm 11.17.0, the versions used for this phase.
@@ -17,9 +19,9 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000) to explore the sample dashboard.
+Open [localhost:3000](http://localhost:3000) to explore the dashboard.
 
-Phase 2 requires no API credentials. The tracked .env.example lists empty placeholders for `NEWS_API_KEY` and `TMDB_API_KEY`. When integrations are implemented, copy it to the Git-ignored .env.local and use the credentials only in server-side code. Keep both keys free of the `NEXT_PUBLIC_` prefix.
+The social feed and automated tests require no API credentials. For local provider calls, set `NEWS_API_KEY` and `TMDB_READ_ACCESS_TOKEN` in Git-ignored `.env.local` using the names in `.env.example`. Keep both server-only, without a `NEXT_PUBLIC_` prefix. Each provider checks its own credential at call time and returns `missing_configuration` if absent. Other providers remain available. A key alone leaves feed news disabled. Set `FEED_NEWS_SOURCE=newsapi` for local development and restart the dev server. Production feed requests keep NewsAPI disabled.
 
 ## Commands
 
@@ -43,6 +45,7 @@ Phase 2 requires no API credentials. The tracked .env.example lists empty placeh
 | `public/art` | Original SVG story illustrations and movie posters |
 | `src/store` | Store factory, client provider, and typed hooks |
 | `src/services` | Internal RTK Query API definition |
+| `src/server` | Server-only providers, feed aggregation, cursor validation and provider cache |
 | `src/lib` | Shared utilities such as class merging |
 | `src/types` | Normalized news, movie, and social content contracts |
 | `tests` | Unit and integration tests |
@@ -50,24 +53,152 @@ Phase 2 requires no API credentials. The tracked .env.example lists empty placeh
 
 ## Dashboard routes
 
-| Route | Phase 2 behavior |
+| Route | Current behavior |
 | --- | --- |
-| `/` | Featured story and 15 fictional news, movie, and social items with local content-type filters |
-| `/trending` | Six editorial selections from the same fixtures |
+| `/` | API feed with content filters and cursor pagination |
+| `/trending` | Six editorial selections from preview fixtures |
 | `/favorites` | Saved-content preview with a link back to the feed |
 | `/settings` | Preference previews and a read-only Redux theme preference |
 
-The feed and Trending are marked as sample content. The fixtures use the shared `ContentItem` union, stable IDs, fixed dates, and local artwork. Movie scores are illustrative. The Trending picks are editorially selected.
+Trending is marked as sample content. The fixtures use the shared `ContentItem` union, stable IDs, fixed dates, and local artwork. Movie scores are illustrative. The Trending picks are editorially selected.
 
-Phase 2 adds navigation and the fixture dashboard to the Phase 1 foundation. Provider integrations, live search, saving, editable and persisted preferences, theme switching, drag-and-drop, and rule-based personalization are planned for later phases. See the [assignment requirements tracker](docs/requirements.md).
+Live search, saving, editable and persisted preferences, theme switching, drag-and-drop, and rule-based personalization are planned for later phases. See the [assignment requirements tracker](docs/requirements.md).
+
+## Phase 3A server providers
+
+Server code can import the following functions from `src/server/providers`.
+
+| Module and function | Inputs and paging |
+| --- | --- |
+| `news.ts` · `getHeadlines` | Requests English-language headlines from NewsAPI v2 with a validated category (default technology). Results may include other languages. Page size 1–100, default 10. PulseFeed limits starting offsets to the first 100 results. IDs hash the original article URL. |
+| `tmdb.ts` · `getPopularMovies` | TMDB v3 popular movies in en-US. TMDB sets page size. Preserve reported total pages and results even when they exceed the [500-page limit](https://developer.themoviedb.org/docs/errors). IDs use movie numbers. |
+| `social.ts` · `getSocialPosts` | 60 original simulated posts with fictional handles and fixed slug IDs. Pages 1–1000, size 1–20, default 6. Pages beyond the dataset return an empty list. |
+
+PulseFeed accepts NewsAPI requests when the zero-based starting offset `(page - 1) * pageSize` is below 100. This application safeguard does not imply a universal NewsAPI restriction. The final accepted request may extend beyond position 100. With a page size of 30, page 4 requests positions 91–120 and ends continuation. PulseFeed rejects page 5 locally.
+
+All pages start at 1. Zod validates inputs before I/O. The shared HTTP helper uses native fetch with an eight-second timeout, no persistent cache, redirects or retries. NewsAPI uses the X-Api-Key header. TMDB sends the read access token in the `Authorization: Bearer <token>` header. Keep authentication headers out of logs and traces.
+
+Each result includes provider identity and an `ok` discriminator. Success carries typed ContentItem variants and pagination. The feed follows each provider’s nullable `nextPage` independently. Reported totals and request limits determine continuation even on short pages. Empty arrays succeed with reported totals intact and `nextPage: null`. Invalid envelopes and wholly unusable nonempty pages fail. Mixed pages retain valid records, deduplicated by ID. Missing descriptions become empty strings. Missing dates and unavailable scores remain unset. Failures carry only a controlled error code alongside identity and status.
+
+For non-2xx NewsAPI responses, recognized codes in validated error envelopes take priority over HTTP status. PulseFeed maps `maximumResultsReached` to `invalid_input` and `apiKeyExhausted` to `rate_limit`. Malformed or unknown errors fall back to HTTP status. The eight-second timeout covers headers and body reads.
+
+### Verification and deployment
+
+Earlier manual checks returned HTTP 200 for NewsAPI and TMDB v3 API-key authentication. NewsAPI returned four technology articles for a requested five and reported 38 results. TMDB popular page 1 returned movie titles and reported 20,001 results. Live bearer verification is pending on the alternative network because TMDB DNS resolution fails on the original network (`EAI_AGAIN`). Automated tests mock remote calls. The provider tests cover normalization, authentication, pagination, configuration, malformed data, error isolation and simulated content. Vitest maps the server-only marker to Next’s bundled empty module because it runs outside Next’s resolver.
+
+The [NewsAPI Developer plan](https://newsapi.org/pricing) is for development and testing only. Staging and production use require a separate deployment decision. Before deployment, complete [TMDB attribution and approved logo placement](https://developer.themoviedb.org/docs/faq).
 
 ## Manual browser checks
 
 Run `npm run dev`, then open [localhost:3000](http://localhost:3000) in a browser.
 
 1. Visit all four routes. Check that the browser title matches the route label followed by ` | PulseFeed`. Check the active navigation link, page heading, and browser Back behavior.
-2. On the feed, select News, Movies, Social, and All content. Confirm the article count goes from 15 to 5 for each category and returns to 15. Check the featured story and the long library title.
+2. On the feed, select News, Movies, Social, and All content. Confirm requests match the selected filter and the count matches visible cards. Check Social loads six posts per page and stops after ten pages (60 unique posts). Switch away and back to verify cached pages. Block a continuation and retry after unblocking it.
 3. Test at widths of 1440, 1280, 1024, 768, 375, and 320 pixels. Check for horizontal scrolling, overlapping controls, and clipped titles. Confirm three, two, and one-column layouts at their respective widths.
 4. Below 1024 pixels, open the menu with the keyboard. Confirm focus starts on Close navigation, Tab stays within the drawer, and the background cannot be clicked. Press Escape, use the close button, and select a route in separate passes. Check that focus returns to the trigger after dismissal. Reopen the drawer and widen the viewport to desktop size. Confirm the drawer closes and the active sidebar link receives focus.
 5. Tab to the skip link and activate it. Check focus reaches the main landmark and the filters are keyboard-operable. Confirm search is disabled and the Favorites and Settings copy describes future behavior.
 6. Block an illustrated card’s local image request in browser developer tools and reload. Confirm fallback artwork appears and the title and metadata remain available.
+
+## Phase 3B unified feed
+
+`GET /api/feed` returns normalized `ContentItem` variants using the shared `FeedResponse` contract in `src/types/feed.ts`. All responses use `Cache-Control: private, no-store`. Next.js reads the request URL at runtime on the default Node.js runtime. No provider runs at module initialization.
+
+| Optional parameter | Accepted values |
+| --- | --- |
+| `type` | `all` (default), `news`, `movie`, `social` |
+| `category` | `technology` (default), `business`, `entertainment`, `general`, `health`, `science`, `sports`. Only affects news results. Always validated and bound to the cursor. |
+| `cursor` | Previous `nextCursor` with the same effective filters. Omit to start. |
+
+Unknown, duplicate, empty or invalid parameters return HTTP 400 before provider calls. Clients cannot set page sizes. News uses 10 articles, TMDB controls its own size and social uses six posts. A full first page with 20 movies contains 36 items.
+
+### News policy and local checks
+
+News is disabled by default. Only `NODE_ENV=development` with the server setting `FEED_NEWS_SOURCE=newsapi` enables live news through this route. Use the existing server credential setup above. Production builds, including Vercel preview and production deployments, keep news disabled even with that setting. Keep development servers local. The Developer plan does not authorize public deployment. Revisit licensing and this guard before enabling deployed news. This guard applies to the feed service. Direct provider calls still require separate care.
+
+Disabled news reports `newsMode: "disabled"` and a selected active news provider fails with `disabled`. Enabled news reports `newsMode: "newsapi"` even when credentials are missing or a request fails. There is no synthetic news fallback.
+
+Run `npm run dev` and use these offline provider checks in another terminal.
+
+```sh
+feed=http://localhost:3000/api/feed
+curl -i "$feed?type=social"
+cursor=$(curl -fsS "$feed?type=social" | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).nextCursor')
+curl -iG "$feed" --data-urlencode type=social --data-urlencode "cursor=$cursor"
+curl -i "$feed?type=news&type=movie"
+```
+
+For optional live checks, restart with `FEED_NEWS_SOURCE=newsapi npm run dev`. These commands may consume provider quota.
+
+```sh
+curl -i 'http://localhost:3000/api/feed'
+curl -i 'http://localhost:3000/api/feed?type=news&category=science'
+curl -i 'http://localhost:3000/api/feed?type=movie'
+```
+
+### Responses and pagination
+
+Example HTTP 200 after social exhaustion with news disabled
+
+```json
+{
+  "status": "success", "newsMode": "disabled",
+  "providers": {"newsapi":{"status":"excluded"},"tmdb":{"status":"excluded"},"social":{"status":"exhausted"}},
+  "items": [],
+  "hasMore": false, "nextCursor": null
+}
+```
+
+Example HTTP 200 when news fails, movies succeed with an empty final page and social was already exhausted
+
+```json
+{
+  "status": "partial", "newsMode": "newsapi",
+  "providers": {"newsapi":{"status":"failed","error":"rate_limit"},"tmdb":{"status":"success"},"social":{"status":"exhausted"}},
+  "items": [], "hasMore": true,
+  "nextCursor": "eyJ2IjoxLCJ0eXBlIjoiYWxsIiwiY2F0ZWdvcnkiOiJ0ZWNobm9sb2d5IiwibmV3c2FwaSI6MSwidG1kYiI6bnVsbCwic29jaWFsIjpudWxsfQ"
+}
+```
+
+Selected active providers run concurrently with independent exception handling. Each round takes one item from news, movies and social in that order, skipping missing positions. First occurrence of each ID wins within the response. The dashboard merges and deduplicates across pages because upstream lists can change.
+
+The version 1 cursor contains the effective type, category and three independent page numbers or nulls. It is canonical base64url JSON up to 256 characters, encoded without encryption or a signature. Treat it as opaque. Clients can construct valid states. The server checks structure, filters and page limits (news 1–10, TMDB 1–500, social 1–1000). Excluded providers must have null pages. Successful providers advance using their own next page. A final page reports success on receipt and exhausted on subsequent requests. Exhausted and excluded sources are skipped.
+
+A partial response preserves failed pages for the next client request, including disabled news. No automatic retries occur. If only failures remain, the next request can return 503. All active providers failing yields `{"status":"error","error":"unavailable","hasMore":false,"nextCursor":null}` plus providers and newsMode. Retry the same input manually after recovery. All exhausted yields an empty 200 with no cursor. HTTP 400 and 500 use `{"status":"error","error":"invalid_request"}` and `{"status":"error","error":"internal"}` respectively.
+
+### Cache and evidence
+
+One process-local FIFO cache holds up to 128 successful normalized remote pages. News expires after five minutes and TMDB after fifteen, measured from completion. Expired values are discarded on access or eviction. Keys include source, endpoint version, language, page and applicable category and size. Identical pending requests share a promise until settlement. The validated key space limits pending keys to 70 news and 500 movie requests. Social, failures and aggregate responses are uncached. Cold starts, separate workers, Vercel instances and regions can have independent caches.
+
+**Before public deployment**
+
+Successful page caching and request coalescing reduce ordinary upstream traffic. Each serverless instance has its own cache. Failures are uncached, so repeated failures can generate additional requests. There is no global provider quota enforcement. Evaluate deployment-level rate protection for the public feed endpoint before release.
+
+Phase 3B passed 109 tests across seven files, including 70 existing tests and 39 new tests. Remote calls were mocked. Local social pagination was exercised through the handler.
+
+## Phase 3C dashboard
+
+For You subscribes to `contentApi.useGetFeedInfiniteQuery` in the existing Redux store (`pulseFeedApi`). Only the active argument’s `currentData` renders. RTK Query keys pages by the selected type and fixed technology category, retains them for 120 seconds after the last subscriber leaves and restores them on return. There is no polling, focus refresh, automatic retry or second copy in Redux. This in-memory cache is independent of HTTP no-store and server provider caching.
+
+The first GET omits the cursor. Load more passes through the exact next cursor when hasMore is true and the cursor is present and unused. The grid preserves server and page order, keeping the first item per ID. Only a leading news article becomes featured. NewsAPI headlines and TMDB movies depend on provider availability. Social posts are simulated. Trending alone uses editorial preview fixtures.
+
+After a successful page adds unique items, a fresh window scroll arms an IntersectionObserver on Load more. One intersection disconnects it and requests one page. Pending requests, errors, partial results (including failed or disabled providers), empty pages and duplicate-only pages suspend automatic loading. Filter changes and unmounts clean up observation. Manual continuation can resume progress when the cursor remains valid. The opaque cursor may cover only unavailable sources, so a manual request can still return 503.
+
+Initial skeletons give way to cards, an empty state or a controlled error. Partial results identify unavailable sources. Continuation errors keep existing cards and retry the same cursor. A disabled-only 503 explains configuration and suppresses retry. Raw errors stay out of the UI.
+
+For partial results, **Load more and retry sources** continues the active filter with its existing cursor. Successful sources can advance while failed sources retry their retained pages. The latest response replaces the warning. Switching filters keeps their caches independent. Disabled news is identified separately. A disabled-only partial page retains ordinary Load more when pagination is possible. Without a usable cursor, the dashboard keeps existing results and offers no continuation.
+
+News without approved artwork uses a full-width featured story or a compact standard card. Only explicitly associated, allowlisted local illustrations appear, including the Trending selection. Publisher images are never requested. Lazy movie posters require HTTPS on `image.tmdb.org/t/p/w500/` with one raster filename. Only the extension is case-insensitive. Next image optimization restricts the origin and path depth and excludes queries and redirects. Missing, unsupported and failed posters use fixed-frame local icons.
+
+## Phase 3D.2 validation
+
+The developer verified live NewsAPI integration (ten articles through the route) and reported browser checks. Social pagination and partial-failure behavior were verified. The pre-correction baseline passed lint, type checking, 121 tests across seven files and a clean production build with dynamic `/api/feed` and static dashboard routes.
+
+Phase 3D.2 passed 128 tests across seven files with mocked HTTP. A fresh external production build and browser checks of the revised layouts remain pending. Live TMDB bearer authentication remains network-blocked. TMDB attribution and an approved logo, public endpoint quota protection and the full original assignment cross-check remain open. Preview routes do not complete Phase 4–8 functionality.
+
+## Phase 3E community feed
+
+The server-only dataset contains 60 simulated posts from 18 fictional profiles. Each default page mixes interests. Technology and AI has 12 posts, Programming and Development and Career and Education have 10 each, Movies and Entertainment and Science and Innovation have eight each, and Business and Startups and Lifestyle and Design have six each.
+
+Fixed ISO timestamps, author identities, categories, tags and simulated likes, comments and shares are available for future personalization, search and trending. The counts are read-only. No social service, credentials or network requests are involved. Trending retains its separate preview fixtures.
+
+Lint, type checking, 131 tests across seven files and Git whitespace checks passed. The developer reported a clean Phase 3D.2 build and working providers in development. Phase 3E still needs an external clean production build and browser verification.

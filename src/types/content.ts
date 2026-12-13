@@ -23,9 +23,22 @@ export interface MovieRecommendation extends ContentFields {
   rating?: number;
 }
 
+export type SocialCategory =
+  | "Technology and AI"
+  | "Programming and Development"
+  | "Career and Education"
+  | "Movies and Entertainment"
+  | "Science and Innovation"
+  | "Business and Startups"
+  | "Lifestyle and Design";
+
 export interface SocialMediaPost extends ContentFields {
   type: "social";
   authorHandle: string;
+  authorName?: string;
+  authorDescriptor?: string;
+  category?: SocialCategory;
+  engagement?: { likes: number; comments: number; shares: number };
 }
 
 export type ContentItem = NewsArticle | MovieRecommendation | SocialMediaPost;

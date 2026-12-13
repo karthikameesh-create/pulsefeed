@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import DashboardLayout from "@/app/(dashboard)/layout";
@@ -7,10 +7,14 @@ import FavoritesPage from "@/app/(dashboard)/favorites/page";
 import FeedPage from "@/app/(dashboard)/page";
 import SettingsPage from "@/app/(dashboard)/settings/page";
 import TrendingPage from "@/app/(dashboard)/trending/page";
+import { ContentCard } from "@/components/content/content-card";
 import { ContentImage } from "@/components/content/content-image";
 import { ContentError } from "@/components/content/content-states";
 import { MobileNavigation } from "@/components/dashboard/mobile-navigation";
 import { sampleFeed, sampleTrending } from "@/features/feed/fixtures";
+import { Provider } from "react-redux";
+import { contentApi } from "@/services/content-api";
+import { makeStore } from "@/store/store";
 import { StoreProvider } from "@/store/store-provider";
 
 const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn(() => "/") }));
@@ -19,7 +23,43 @@ vi.mock("next/navigation", async (importOriginal) => ({
   usePathname,
 }));
 
+const api = vi.fn<(request: Request) => Promise<Response>>();
+const providers = {
+  newsapi: { status: "success" }, tmdb: { status: "success" }, social: { status: "success" },
+};
+function page(items: readonly unknown[], nextCursor: string | null = null, overrides = {}) {
+  return Response.json({ status: "success", items, providers, newsMode: "newsapi",
+    hasMore: !!nextCursor, nextCursor, ...overrides });
+}
+
+function failed(disabled = false) {
+  return Response.json({
+    status: "error", error: "unavailable", hasMore: false, nextCursor: null,
+    newsMode: disabled ? "disabled" : "newsapi",
+    providers: {
+      newsapi: { status: "failed", error: disabled ? "disabled" : "network" },
+      tmdb: { status: "excluded" }, social: { status: "excluded" },
+    },
+    detail: "private upstream body",
+  }, { status: 503 });
+}
+
+function renderFeed() {
+  return render(<StoreProvider><FeedPage /></StoreProvider>);
+}
+
 beforeEach(() => {
+  // Node Request needs an absolute URL where browsers resolve against the document.
+  vi.stubGlobal("Request", class extends Request {
+    constructor(input: RequestInfo | URL, init?: RequestInit) {
+      super(typeof input === "string" ? new URL(input, location.href) : input, init);
+    }
+  });
+  api.mockReset().mockImplementation(async request => {
+    const type = new URL(request.url).searchParams.get("type");
+    return page(sampleFeed.filter(item => type === "all" || item.type === type));
+  });
+  vi.stubGlobal("fetch", api);
   usePathname.mockReturnValue("/");
   vi.stubGlobal("matchMedia", vi.fn(() => ({
     matches: false,
@@ -30,6 +70,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -48,12 +89,12 @@ it("selects six distinct Trending items from the feed", () => {
 });
 
 it("renders the feed heading, landmarks, skip link and unavailable search", () => {
-  render(<DashboardLayout><FeedPage /></DashboardLayout>);
+  render(<StoreProvider><DashboardLayout><FeedPage /></DashboardLayout></StoreProvider>);
 
   const main = screen.getByRole("main");
   const banner = screen.getByRole("banner");
   expect(within(main).getByRole("heading", { level: 1, name: "Your daily pulse." })).toBeVisible();
-  expect(within(main).getByText("Sample content")).toBeVisible();
+  expect(within(main).queryByText("Sample content")).not.toBeInTheDocument();
   expect(within(banner).getByRole("searchbox", { name: "Search feed" })).toBeDisabled();
   expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main-content");
   expect(main).toHaveAttribute("id", "main-content");
@@ -62,6 +103,7 @@ it("renders the feed heading, landmarks, skip link and unavailable search", () =
 it("renders working route destinations and identifies the current page", () => {
   usePathname.mockReturnValue("/trending");
   render(<DashboardLayout><TrendingPage /></DashboardLayout>);
+  expect(screen.getByText("Sample content")).toBeVisible();
   const nav = within(screen.getByRole("navigation", { name: "Dashboard" }));
 
   for (const [label, href] of [
@@ -77,11 +119,17 @@ it("renders working route destinations and identifies the current page", () => {
   expect(screen.getByRole("heading", { level: 1, name: "Trending" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Editor’s selection" })).toBeVisible();
   expect(screen.getAllByRole("article")).toHaveLength(sampleTrending.length);
+  for (const item of sampleTrending) {
+    if (item.imageUrl) {
+      expect(screen.getByText(item.title).closest("article")?.querySelector("img")).toHaveAttribute("src", new URL(item.imageUrl, location.href).href);
+    }
+  }
 });
 
 it("filters all three content types and restores the full feed with the keyboard", async () => {
   const user = userEvent.setup();
-  render(<FeedPage />);
+  renderFeed();
+  await screen.findAllByRole("article");
 
   expect(screen.getAllByRole("article")).toHaveLength(sampleFeed.length);
   for (const [label, type, title] of [
@@ -91,6 +139,8 @@ it("filters all three content types and restores the full feed with the keyboard
   ]) {
     const filter = screen.getByRole("button", { name: label });
     await user.click(filter);
+    await screen.findByRole("heading", { name: title });
+    expect(api.mock.lastCall?.[0].url).toContain(`/api/feed?type=${type}&category=technology`);
     expect(filter).toHaveAttribute("aria-pressed", "true");
     expect(screen.getAllByRole("article")).toHaveLength(sampleFeed.filter((item) => item.type === type).length);
     expect(screen.getByRole("heading", { name: title })).toBeVisible();
@@ -104,8 +154,9 @@ it("filters all three content types and restores the full feed with the keyboard
   expect(screen.getAllByRole("article")).toHaveLength(sampleFeed.length);
 });
 
-it("shows news sources, movie ratings and social identities in their respective cards", () => {
-  render(<FeedPage />);
+it("shows news sources, movie ratings and social identities in their respective cards", async () => {
+  renderFeed();
+  await screen.findAllByRole("article");
   const articles = screen.getAllByRole("article");
   const news = articles.find((article) => within(article).queryByText("Transit Notebook"));
   const movie = articles.find((article) => within(article).queryByRole("heading", { name: "After the Tide" }));
@@ -227,4 +278,316 @@ it("opens the mobile drawer, restores focus on dismissal, and closes after selec
   await user.click(settings);
   expect(menu).not.toHaveAttribute("open");
   expect(trigger).toHaveFocus();
+});
+
+const first = { ...sampleFeed[0], title: "From the API" };
+const second = { ...sampleFeed[1], title: "Second result" };
+const social = sampleFeed[3];
+const retryMore = "Load more and retry sources";
+const loadMore = () => screen.getByRole("button", { name: "Load more" });
+
+it("shows skeletons then partial results with source-specific warnings", async () => {
+  api.mockResolvedValueOnce(page([social], "next", {
+    newsMode: "disabled",
+    status: "partial", providers: {
+      ...providers, newsapi: { status: "failed", error: "disabled" },
+      tmdb: { status: "failed", error: "network" },
+    },
+  }));
+  const { container } = renderFeed();
+  expect(screen.getByRole("status")).toHaveTextContent("Loading feed");
+  expect(container.querySelectorAll(".skeleton-card")).toHaveLength(6);
+  expect(await screen.findByText(social.title)).toBeVisible();
+  expect(screen.getByRole("alert")).toHaveTextContent(/current configuration.*TMDB/);
+  expect(screen.getByRole("button", { name: retryMore })).toBeEnabled();
+});
+
+it("handles disabled news without offering retries", async () => {
+  api.mockResolvedValueOnce(failed(true));
+  renderFeed();
+  expect(await screen.findByRole("alert")).toHaveTextContent("current configuration");
+  expect(screen.queryByText("Try again")).toBeNull();
+});
+
+it("sanitizes 503 errors and retries into a successful empty state", async () => {
+  api.mockResolvedValueOnce(failed()).mockResolvedValueOnce(page([]));
+  renderFeed();
+  expect(await screen.findByRole("alert")).toHaveTextContent("News");
+  expect(document.body).not.toHaveTextContent("private upstream body");
+  fireEvent.click(screen.getByText("Try again"));
+  expect(await screen.findByText("No items in this filter")).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("retries only the failed cursor, keeps first occurrences and restores cached pages", async () => {
+  const user = userEvent.setup();
+  api.mockResolvedValueOnce(page([first], "opaque_-7")).mockResolvedValueOnce(failed())
+    .mockResolvedValueOnce(page([{ ...first, title: "duplicate" }, second]))
+    .mockResolvedValueOnce(page([]));
+  renderFeed();
+  await screen.findByText(first.title);
+  expect(new URL(api.mock.calls[0][0].url).search).toBe("?type=all&category=technology");
+  loadMore().focus();
+  await user.keyboard("{Enter}");
+  const retry = await screen.findByRole("button", { name: "Retry loading more" });
+  expect(screen.getByText(first.title)).toBeVisible();
+  await user.click(retry);
+  await screen.findByText(second.title);
+  expect(screen.queryByText("duplicate")).toBeNull();
+  expect(screen.queryByText("Load more")).toBeNull();
+  for (const [request] of api.mock.calls.slice(1)) {
+    expect(new URL(request.url).searchParams.get("cursor")).toBe("opaque_-7");
+  }
+  await user.click(screen.getByText("Social"));
+  await screen.findByText("No items in this filter");
+  await user.click(screen.getByText("All content"));
+  expect(screen.getAllByRole("article").map(node => node.querySelector("h3")?.textContent))
+    .toEqual([first.title, second.title]);
+  expect(api).toHaveBeenCalledTimes(4);
+});
+
+it("isolates a late response after changing filters", async () => {
+  let finish!: (response: Response) => void;
+  api.mockReturnValueOnce(new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce(page([second]));
+  renderFeed();
+  fireEvent.click(screen.getByText("Movies"));
+  await screen.findByText(second.title);
+  await act(async () => finish(page([first])));
+  fireEvent.click(screen.getByText("All content"));
+  await screen.findByText(first.title);
+  fireEvent.click(screen.getByText("Movies"));
+  expect(screen.getByText(second.title)).toBeVisible();
+  expect(screen.queryByText(first.title)).toBeNull();
+  expect(api).toHaveBeenCalledTimes(2);
+});
+
+it.each(["empty", "duplicate", "failure", "partial"])("guards observer concurrency and pauses after %s", async kind => {
+  let intersect!: () => void;
+  const observe = vi.fn();
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+      intersect = () => callback([{ isIntersecting: true }]);
+    }
+    observe = observe;
+    disconnect = vi.fn();
+  });
+  let finish!: (response: Response) => void;
+  api.mockResolvedValueOnce(page([first], "one"))
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  renderFeed();
+  await screen.findByText(first.title);
+  fireEvent.scroll(window);
+  act(() => { intersect(); intersect(); });
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+  expect(screen.getByText(first.title)).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Loading more…" })).toBeDisabled();
+  finish(kind === "failure" ? failed() : kind === "partial"
+    ? page([second], "two", { status: "partial", providers: { ...providers, tmdb: { status: "failed", error: "timeout" } } })
+    : page(kind === "empty" ? [] : [first], "two"));
+  await screen.findByRole("button", { name: kind === "failure" ? "Retry loading more" : kind === "partial" ? retryMore : "Load more" });
+  fireEvent.scroll(window);
+  expect(observe).toHaveBeenCalledOnce();
+  expect(api).toHaveBeenCalledTimes(2);
+});
+
+it("restricts images to bundled art and exact TMDB posters and handles broken posters", () => {
+  const poster = "https://image.tmdb.org/t/p/w500/p.jpg";
+  const { container, rerender } = render(<ContentImage kind="news" src={poster} sizes="100px" />);
+  expect(container.querySelector("img")).toBeNull();
+  for (const src of ["invalid", "javascript:x", "//evil.test/x", poster + "?x", poster + "#x", poster.replace("w500", "W500"),
+    poster.replace("image", "user@image"), poster.replace(".jpg", ".svg"), poster.replace("p.jpg", "x/p.jpg"), poster.replace("https", "http"),
+    poster.replace("w500", "original"), poster.replace("org", "org.evil.test"), "/art/../x.svg"]) {
+    rerender(<ContentImage kind="movie" src={src} sizes="100px" />);
+    expect(container.querySelector("img")).toBeNull();
+  }
+  for (const extension of ["jpg", "JPEG", "png", "WEBP", "JpG", "jpeg", "PNG", "webp"]) {
+    rerender(<ContentImage kind="movie" src={poster.replace("jpg", extension)} sizes="100px" />);
+    expect(container.querySelector("img")).toHaveAttribute("loading", "lazy");
+  }
+  rerender(<ContentImage kind="movie" src={poster} sizes="100px" alt="Poster for Pulse" />);
+  fireEvent.error(screen.getByAltText("Poster for Pulse"));
+  expect(container.querySelector("img")).toBeNull();
+});
+
+it("ends pagination when the server repeats an already consumed cursor", async () => {
+  api.mockResolvedValueOnce(page([first], "again")).mockResolvedValueOnce(page([second], "again"));
+  const { container } = renderFeed();
+  await screen.findByText(first.title);
+  expect(container.querySelector(".featured-card img")).toHaveAttribute("src", new URL(first.imageUrl!, location.href).href);
+  expect(container.querySelector(".featured-card img")).toHaveAttribute("loading", "eager");
+  fireEvent.click(loadMore());
+  await screen.findByText(second.title);
+  expect(screen.queryByText("Load more")).toBeNull();
+});
+
+it("keeps prior cards and stops retrying when only disabled news remains", async () => {
+  api.mockResolvedValueOnce(page([social], "last", {
+    status: "partial", newsMode: "disabled", providers: { ...providers, newsapi: { status: "failed", error: "disabled" } },
+  })).mockResolvedValueOnce(failed(true));
+  renderFeed();
+  await screen.findByText(social.title);
+  fireEvent.click(loadMore());
+  expect(await screen.findByText(/Couldn’t load more/)).toHaveTextContent("current configuration");
+  expect(screen.getByText(social.title)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /more/i })).toBeNull();
+});
+
+it("renders complete editorial headlines without reserving space for publisher images", async () => {
+  const title = "A new report on " + "technology".repeat(25);
+  const imageUrl = "https://publisher.example/photo.jpg";
+  api.mockResolvedValueOnce(page([{ ...first, title, imageUrl }, { ...second, imageUrl }]));
+  const { container } = renderFeed();
+  await screen.findByRole("heading", { name: title });
+  expect(screen.getByText("Featured story")).toBeVisible();
+  expect(screen.getByText(second.title)).toBeVisible();
+  expect(container.querySelector(".news-card .content-type")).toHaveTextContent("News");
+  expect(container.querySelector("img, .news-art, .image-fallback")).toBeNull();
+  expect(container.innerHTML).not.toContain(imageUrl);
+});
+
+const partial = {
+  status: "partial",
+  providers: {
+    ...providers,
+    newsapi: { status: "failed", error: "network" },
+    tmdb: { status: "failed", error: "timeout" },
+  },
+};
+const newsOnly = {
+  providers: { ...providers, tmdb: { status: "excluded" }, social: { status: "excluded" } },
+};
+
+it("continues cached All content independently of News and clears only recovered warnings", async () => {
+  api.mockResolvedValueOnce(page([social], "resume", partial))
+    .mockResolvedValueOnce(page([first], null, newsOnly))
+    .mockResolvedValueOnce(page([first, social], "later", {
+      status: "partial", providers: { ...providers, tmdb: partial.providers.tmdb },
+    }));
+  renderFeed();
+  expect(await screen.findByRole("alert")).toHaveTextContent("News, Movies (TMDB)");
+  fireEvent.click(screen.getByRole("button", { name: "News" }));
+  await screen.findByText(first.title);
+  fireEvent.click(screen.getByText("All content"));
+  expect(screen.queryByText(first.title)).toBeNull();
+  expect(screen.getByText(social.title)).toBeVisible();
+  expect(api).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("button", { name: retryMore }));
+  await screen.findByText(first.title);
+  expect(screen.getByText(social.title)).toBeVisible();
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+  expect(screen.getByRole("alert")).toHaveTextContent("Movies (TMDB)");
+  expect(screen.getByRole("alert")).not.toHaveTextContent("News");
+  expect(api).toHaveBeenCalledTimes(3);
+  expect(new URL(api.mock.calls[2][0].url).search).toBe("?type=all&category=technology&cursor=resume");
+});
+
+it("keeps partial results without inventing a missing continuation", async () => {
+  api.mockResolvedValueOnce(page([social], null, partial));
+  renderFeed();
+  expect(await screen.findByRole("alert")).toHaveTextContent("No continuation");
+  expect(screen.getByText(social.title)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /more/i })).toBeNull();
+  expect(api).toHaveBeenCalledOnce();
+});
+
+function paginationObservers() {
+  const observers: { intersect: () => void; disconnect: ReturnType<typeof vi.fn>; observe: ReturnType<typeof vi.fn> }[] = [];
+  vi.stubGlobal("IntersectionObserver", class {
+    observe = vi.fn();
+    disconnect = vi.fn();
+    constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+      observers.push({ ...this, intersect: () => callback([{ isIntersecting: true }]) });
+    }
+  });
+  return observers;
+}
+
+it("requires another scroll after each successful automatic page", async () => {
+  const observers = paginationObservers();
+  api.mockResolvedValueOnce(page([first], "one")).mockResolvedValueOnce(page([second], "two"))
+    .mockResolvedValueOnce(page([social]));
+  renderFeed();
+  await screen.findByText(first.title);
+  fireEvent.scroll(window);
+  act(() => observers[0].intersect());
+  await screen.findByText(second.title);
+  const next = observers.at(-1)!;
+  expect(next.observe).not.toHaveBeenCalled();
+  act(() => next.intersect());
+  expect(api).toHaveBeenCalledTimes(2);
+  fireEvent.scroll(window);
+  expect(next.observe).toHaveBeenCalledOnce();
+  act(() => { next.intersect(); next.intersect(); });
+  await screen.findByText(social.title);
+  expect(api).toHaveBeenCalledTimes(3);
+});
+
+it("disconnects observers and removes pending scroll listeners on filter change and unmount", async () => {
+  const observers = paginationObservers();
+  const add = vi.spyOn(window, "addEventListener");
+  const remove = vi.spyOn(window, "removeEventListener");
+  api.mockResolvedValueOnce(page([social], "one")).mockResolvedValueOnce(page([first], "two", newsOnly));
+  const { unmount } = renderFeed();
+  await screen.findByText(social.title);
+  fireEvent.click(screen.getByRole("button", { name: "News" }));
+  await screen.findByText(first.title);
+  expect(observers[0].disconnect).toHaveBeenCalled();
+  fireEvent.scroll(window);
+  expect(observers[0].observe).not.toHaveBeenCalled();
+  unmount();
+  const listeners = add.mock.calls.filter(([type]) => type === "scroll");
+  expect(listeners.length).toBeGreaterThanOrEqual(2);
+  for (const [, listener] of listeners) expect(remove).toHaveBeenCalledWith("scroll", listener);
+  for (const observer of observers) {
+    expect(observer.disconnect).toHaveBeenCalled();
+    act(() => observer.intersect());
+  }
+  expect(api).toHaveBeenCalledTimes(2);
+});
+
+it("stores a late continuation only in the original filter", async () => {
+  let finish!: (response: Response) => void;
+  api.mockResolvedValueOnce(page([social], "pending"))
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce(page([first], null, newsOnly));
+  const store = makeStore();
+  const selectAll = contentApi.endpoints.getFeed.select({ type: "all", category: "technology" });
+  render(<Provider store={store}><FeedPage /></Provider>);
+  await screen.findByText(social.title);
+  fireEvent.click(loadMore());
+  await screen.findByText("Loading more…", { selector: "button" });
+  fireEvent.click(screen.getByRole("button", { name: "News" }));
+  await screen.findByText(first.title);
+  expect(screen.queryByText(social.title)).toBeNull();
+  finish(page([second]));
+  await waitFor(() => expect(selectAll(store.getState()).data?.pages).toHaveLength(2));
+  expect(screen.getByRole("button", { name: "News" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByText(second.title)).toBeNull();
+  expect(screen.getByText(first.title)).toBeVisible();
+  fireEvent.click(screen.getByText("All content"));
+  expect(await screen.findByText(second.title)).toBeVisible();
+  expect(screen.getByText(social.title)).toBeVisible();
+  expect(screen.queryByText(first.title)).toBeNull();
+  expect(api).toHaveBeenCalledTimes(3);
+});
+
+it("labels simulated social content and exposes engagement as text only", () => {
+  const { container } = render(<ContentCard item={{
+    type: "social", id: "social:example", source: "Simulated social post",
+    authorName: "Lena Venn", authorHandle: "@demo_focus", authorDescriptor: "Accessibility engineer",
+    publishedAt: "2026-05-21T18:20:00Z", category: "Programming and Development",
+    title: "Focus after Escape", description: "Where does keyboard focus land?",
+    tags: ["Accessibility", "Keyboard"], engagement: { likes: 84, comments: 12, shares: 0 },
+  }} />);
+  expect(screen.getByRole("heading", { name: "Focus after Escape" })).toBeVisible();
+  for (const text of ["LV", "Lena Venn", "@demo_focus", "Accessibility engineer", "May 21, 2026",
+    "Programming and Development", "Where does keyboard focus land?", "Accessibility", "Keyboard",
+    "Simulated social post and engagement"]) {
+    expect(screen.getByText(text, { exact: text !== "Accessibility engineer" })).toBeVisible();
+  }
+  expect(container.querySelector("time")).toHaveAttribute("datetime", "2026-05-21T18:20:00Z");
+  const stats = within(screen.getByRole("list", { name: "Simulated engagement" })).getAllByRole("listitem");
+  expect(stats.map(item => item.textContent)).toEqual(["84 likes", "12 comments", "0 shares"]);
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
 });

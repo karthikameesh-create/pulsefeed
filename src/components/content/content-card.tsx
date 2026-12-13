@@ -1,6 +1,6 @@
-import { Film, MessageSquare, Newspaper, Star } from "lucide-react";
+import { Film, Heart, MessageSquare, Newspaper, Share2, Star } from "lucide-react";
 import type { ContentItem, MovieRecommendation, NewsArticle, SocialMediaPost } from "@/types/content";
-import { ContentImage } from "./content-image";
+import { ContentImage, NewsArt } from "./content-image";
 
 const typeDetails = {
   news: { label: "News", Icon: Newspaper },
@@ -48,13 +48,7 @@ function Tags({ tags }: { tags: readonly string[] }) {
 function NewsCard({ item, featured }: { item: NewsArticle; featured: boolean }) {
   return (
     <article className={featured ? "content-card featured-card" : "content-card news-card"}>
-      <div className="card-art news-art">
-        <ContentImage
-          src={item.imageUrl}
-          kind="news"
-          sizes={featured ? "(min-width: 48rem) 50vw, 100vw" : "(min-width: 76rem) 30vw, (min-width: 44rem) 50vw, 100vw"}
-        />
-      </div>
+      <NewsArt src={item.imageUrl} featured={featured} />
       <div className="card-body">
         {featured ? <p className="feature-kicker">Featured story</p> : <ContentTypeBadge type={item.type} />}
         <h3>{item.title}</h3>
@@ -76,7 +70,7 @@ function MovieCard({ item }: { item: MovieRecommendation }) {
         <ContentTypeBadge type={item.type} />
         <div className="movie-lead">
           <div className="card-art movie-art">
-            <ContentImage src={item.imageUrl} kind="movie" sizes="100px" />
+            <ContentImage src={item.imageUrl} kind="movie" alt={`Poster for ${item.title}`} sizes="100px" />
           </div>
           <div className="movie-heading">
             <h3>{item.title}</h3>
@@ -100,25 +94,40 @@ function MovieCard({ item }: { item: MovieRecommendation }) {
 }
 
 function SocialCard({ item }: { item: SocialMediaPost }) {
-  const initials = item.title.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join("");
+  const { authorName, authorHandle, authorDescriptor, engagement } = item;
+  const tone = Array.from(authorHandle).reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 4;
+  const initials = (authorName ?? item.title).trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join("");
 
   return (
     <article className="content-card social-card">
       <div className="card-body">
-        <ContentTypeBadge type={item.type} />
+        <div className="social-context">
+          <ContentTypeBadge type={item.type} />
+          {item.category && <span>{item.category}</span>}
+        </div>
         <div className="social-author">
-          <span className="author-avatar" aria-hidden="true">{initials}</span>
+          <span className="author-avatar" data-tone={tone} aria-hidden="true">{initials}</span>
           <div>
-            <h3>{item.title}</h3>
-            <p>{item.authorHandle}</p>
+            {authorName ? <strong>{authorName}</strong> : <h3>{item.title}</h3>}
+            <p>{authorHandle}</p>
+            <p>{authorDescriptor}{authorDescriptor && item.publishedAt && " · "}
+              <PublishedAt value={item.publishedAt} includeTime={!authorName} />
+            </p>
           </div>
         </div>
+        {authorName && <h3>{item.title}</h3>}
         <p className="card-description social-post">{item.description}</p>
         <Tags tags={item.tags} />
-        <div className="card-meta">
-          <span>{item.source}</span>
-          <PublishedAt value={item.publishedAt} includeTime />
-        </div>
+        <footer className="card-meta">
+          <span>{item.source}{engagement && " and engagement"}</span>
+          {engagement && (
+            <ul className="social-stats" aria-label="Simulated engagement">
+              <li><Heart aria-hidden="true" size={14} />{engagement.likes}<span className="sr-only"> likes</span></li>
+              <li><MessageSquare aria-hidden="true" size={14} />{engagement.comments}<span className="sr-only"> comments</span></li>
+              <li><Share2 aria-hidden="true" size={14} />{engagement.shares}<span className="sr-only"> shares</span></li>
+            </ul>
+          )}
+        </footer>
       </div>
     </article>
   );
