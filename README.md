@@ -57,7 +57,7 @@ The social feed and automated tests require no API credentials. For local provid
 | --- | --- |
 | `/` | API feed and search results with content filters and cursor pagination |
 | `/trending` | Six editorial selections from preview fixtures |
-| `/favorites` | Saved-content preview with a link back to the feed |
+| `/favorites` | Session bookmarks with category filters and removal |
 | `/settings` | Content types, interests, headline category, appearance and reset controls |
 
 Trending is marked as sample content. The fixtures use the shared `ContentItem` union, stable IDs, fixed dates, and local artwork. Movie scores are illustrative. The Trending picks are editorially selected.
@@ -182,7 +182,7 @@ Phase 3B passed 109 tests across seven files, including 70 existing tests and 39
 
 For You subscribes to `contentApi.useGetFeedInfiniteQuery` in the existing Redux store (`pulseFeedApi`). Only the active argument’s `currentData` renders. RTK Query keys pages by the selected type, effective headline category, sources and interests, retains them for 120 seconds after the last subscriber leaves and restores them on return. There is no polling, focus refresh, automatic retry or second copy in Redux. This in-memory cache is independent of HTTP no-store and server provider caching.
 
-The first GET omits the cursor. Load more passes through the exact next cursor when hasMore is true and the cursor is present and unused. The grid preserves server and page order, keeping the first item per ID. Only a leading news article becomes featured. NewsAPI headlines and TMDB movies depend on provider availability. Social posts are simulated. Trending alone uses editorial preview fixtures.
+The first GET omits the cursor. Load more passes through the exact next cursor when hasMore is true and the cursor is present and unused. The grid preserves server and page order, keeping the first item per ID. Only a leading news article becomes featured. NewsAPI headlines and TMDB movies depend on provider availability. Social posts are simulated. Trending supplies editorial preview fixtures, which retain sample labels when saved.
 
 After a successful page adds unique items, a fresh window scroll arms an IntersectionObserver on Load more. One intersection disconnects it and requests one page. Pending requests, errors, partial results (including failed or disabled providers), empty pages and duplicate-only pages suspend automatic loading. Filter changes and unmounts clean up observation. Manual continuation can resume progress when the cursor remains valid. The opaque cursor may cover only unavailable sources, so a manual request can still return 503.
 
@@ -229,7 +229,7 @@ The client and route normalize lists in registry order. Clearing interests omits
 - **Relevance** adds 50 for a selected primary social category, 30 for any matching tag and 20 for any matching title, description or social author descriptor. Each signal counts once across all selected topics. The maximum is 100. Matching uses a small case-insensitive English dictionary with word boundaries and phrases. News has category tags, movies currently have only text signals. All or no interests score zero. Ambiguous words can match and synonyms can be missed.
 - **Ordering** preserves source order on ties. The server sorts all 60 fictional social posts before slicing six per page, retaining unmatched posts. Remote ranking covers only each retrieved provider page. News, movies and social rotate one card per available source each round. Longer lists fill the tail. The client appends unique IDs without reranking earlier pages. Upstream lists may shift between requests.
 
-These rules use explicit session choices only. There is no behavioral history, collaborative filtering, AI inference or global upstream ranking. Favorites, dynamic Trending and persistence remain pending.
+These rules use explicit session choices only. There is no behavioral history, collaborative filtering, AI inference or global upstream ranking. Dynamic Trending and persistence remain pending.
 
 Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. The developer will run the clean production build separately.
 
@@ -252,3 +252,17 @@ The existing RTK Query slice subscribes to either feed or search. Search keys us
 A separate process-local search cache holds up to 128 successful remote pages for 60 seconds, evicting oldest insertions. Keys include source, mode, options, normalized query and page. Identical pending requests coalesce, with up to 128 distinct pending keys per cache. Failures are never cached as successes. Social matching stays local. Deployment-level quotas and rate limiting remain necessary.
 
 Phase 4C passed ESLint, TypeScript, all 178 tests across nine files (162 existing and 16 new), and Git whitespace checks. External requests were mocked. The developer will run the clean production build separately.
+
+## Phase 4D Favorites
+
+Bookmark news (including featured stories), movies and simulated posts from For You, search results or Trending. The same control removes a bookmark anywhere, including Favorites. The sidebar and mobile drawer show the total, capped visually at 999+ with the exact count available to assistive technology.
+
+The session Redux store holds `favorites.ids` and `favorites.entities[id] = { item, savedAt }` through a sorted Redux Toolkit entity adapter. Each stable content ID identifies one complete normalized snapshot. Adding an existing ID preserves its original metadata and time. Action preparation records an ISO timestamp. Entries sort newest first, then by ascending ID for ties. Removing and saving again captures a new snapshot.
+
+Favorites reads directly from Redux. The All, News, Movies and Social filters are local to that page. Changing preferences, resetting Settings, navigating or evicting a query leaves snapshots intact. Bookmark operations and the collection issue no provider data requests or cache invalidations. Images still use the existing restricted rendering path. Sample labels and simulated engagement disclosures remain visible.
+
+The native bookmark button supports Enter and Space, a visible focus ring, outlined and filled icons and an accessible pressed state. Removing a card in Favorites returns focus to Saved items. The count announces filter changes. The empty collection’s return link clears a submitted search to show the personalized feed.
+
+Refreshing clears the collection. Persistence is planned for Phase 5. Dynamic Trending, reordering, motion, browser and end-to-end checks, CI, attribution, deployment, the demo and assignment review remain open.
+
+Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and seven new) and Git whitespace checks. HTTP responses were mocked. The developer will run the clean production build separately.

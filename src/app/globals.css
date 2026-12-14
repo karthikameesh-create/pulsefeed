@@ -383,7 +383,7 @@ html:has(.mobile-drawer[open]) { overflow: hidden; }
 .author-avatar[data-tone="1"] { background: #254d65; color: #d7f1ff; }
 .author-avatar[data-tone="2"] { background: #35417e; color: #edf0ff; }
 .author-avatar[data-tone="3"] { background: #20534d; color: #d5fff2; }
-.social-context, .social-stats, .social-stats li {
+.card-context, .social-stats, .social-stats li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -391,7 +391,10 @@ html:has(.mobile-drawer[open]) { overflow: hidden; }
   color: var(--muted);
   font-size: 0.75rem;
 }
-.social-context { width: 100%; justify-content: space-between; }
+.card-header { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.bookmark-button { flex: none; }
+.bookmark-button[aria-pressed="true"] { color: var(--accent-soft); }
+.favorite-count { margin-inline-start: auto; font-variant-numeric: tabular-nums; font-size: 0.8rem; }
 .social-stats { font-variant-numeric: tabular-nums; }
 .social-stats li { gap: 0.25rem; }
 .social-author strong { font-size: 0.875rem; }

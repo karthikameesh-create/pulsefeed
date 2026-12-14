@@ -2,7 +2,7 @@
 
 import { skipToken } from "@reduxjs/toolkit/query";
 import { PageIntro } from "@/components/dashboard/page-intro";
-import { Film, Layers, MessageSquare, Newspaper } from "lucide-react";
+import { ContentFilters, type Filter } from "@/components/content/content-filters";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ContentError, ContentSkeleton, EmptyState } from "@/components/content/content-states";
 import type { ContentItem } from "@/types/content";
@@ -13,15 +13,6 @@ import { useAppSelector } from "@/store/hooks";
 import { selectEnabledContentTypes, selectPreferredNewsCategory, selectSelectedInterests } from "../preferences/preferences-slice";
 import { feedArgs } from "./preferences";
 import { z } from "zod";
-
-const filters = [
-  { value: "all", label: "All content", Icon: Layers },
-  { value: "news", label: "News", Icon: Newspaper },
-  { value: "movie", label: "Movies", Icon: Film },
-  { value: "social", label: "Social", Icon: MessageSquare },
-] as const;
-
-type Filter = (typeof filters)[number]["value"];
 
 const unavailable = z.object({
   status: z.literal(503),
@@ -123,14 +114,7 @@ export function FeedFilters() {
         description={q ? `Results for “${q}”` : "Explore a mix of news, movies, and simulated social posts in one feed."}
       />
       <div className="feed-toolbar">
-        <div className="filter-group" role="group" aria-label="Filter by content type">
-          {filters.map(({ value, label, Icon }) => (
-            <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>
-              <Icon size={15} aria-hidden="true" />
-              {q && value === "all" ? "All" : label}
-            </button>
-          ))}
-        </div>
+        <ContentFilters filter={filter} setFilter={setFilter} shortLabel={Boolean(q)} />
         <p role="status" className="feed-count">
           {isFetching ? (last ? "Loading more…" : q ? "Searching…" : "Loading feed…")
             : last && q ? `${visible.length} ${visible.length === 1 ? "result" : "results"} loaded`

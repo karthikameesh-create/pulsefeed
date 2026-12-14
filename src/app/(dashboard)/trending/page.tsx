@@ -16,7 +16,7 @@ export default function TrendingPage() {
       <section aria-labelledby="trending-selection">
         <h2 id="trending-selection" className="section-heading">Editor’s selection</h2>
         <ul className="content-grid">
-          {sampleTrending.map((item) => <li key={item.id}><ContentCard item={item} /></li>)}
+          {sampleTrending.map((item) => <li key={item.id}><ContentCard item={{ ...item, sample: true }} /></li>)}
         </ul>
       </section>
     </>

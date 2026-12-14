@@ -1,4 +1,5 @@
 interface ContentFields {
+  sample?: boolean;
   /** Stable identifier unique across content types and providers. */
   id: string;
   title: string;

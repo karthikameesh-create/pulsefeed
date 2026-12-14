@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { BookmarkButton } from "@/features/favorites/bookmark-button";
 import { Film, Heart, MessageSquare, Newspaper, Share2, Star } from "lucide-react";
 import type { ContentItem, MovieRecommendation, NewsArticle, SocialMediaPost } from "@/types/content";
 import { ContentImage, NewsArt } from "./content-image";
@@ -45,12 +47,14 @@ function Tags({ tags }: { tags: readonly string[] }) {
   );
 }
 
-function NewsCard({ item, featured }: { item: NewsArticle; featured: boolean }) {
+type CardProps<T> = { item: T; header: ReactNode };
+
+function NewsCard({ item, featured, header }: CardProps<NewsArticle> & { featured: boolean }) {
   return (
     <article className={featured ? "content-card featured-card" : "content-card news-card"}>
       <NewsArt src={item.imageUrl} featured={featured} />
       <div className="card-body">
-        {featured ? <p className="feature-kicker">Featured story</p> : <ContentTypeBadge type={item.type} />}
+        {header}
         <h3>{item.title}</h3>
         <p className="card-description">{item.description}</p>
         <Tags tags={item.tags} />
@@ -63,11 +67,11 @@ function NewsCard({ item, featured }: { item: NewsArticle; featured: boolean }) 
   );
 }
 
-function MovieCard({ item }: { item: MovieRecommendation }) {
+function MovieCard({ item, header }: CardProps<MovieRecommendation>) {
   return (
     <article className="content-card movie-card">
       <div className="card-body">
-        <ContentTypeBadge type={item.type} />
+        {header}
         <div className="movie-lead">
           <div className="card-art movie-art">
             <ContentImage src={item.imageUrl} kind="movie" alt={`Poster for ${item.title}`} sizes="100px" />
@@ -93,7 +97,7 @@ function MovieCard({ item }: { item: MovieRecommendation }) {
   );
 }
 
-function SocialCard({ item }: { item: SocialMediaPost }) {
+function SocialCard({ item, header }: CardProps<SocialMediaPost>) {
   const { authorName, authorHandle, authorDescriptor, engagement } = item;
   const tone = Array.from(authorHandle).reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 4;
   const initials = (authorName ?? item.title).trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join("");
@@ -101,10 +105,7 @@ function SocialCard({ item }: { item: SocialMediaPost }) {
   return (
     <article className="content-card social-card">
       <div className="card-body">
-        <div className="social-context">
-          <ContentTypeBadge type={item.type} />
-          {item.category && <span>{item.category}</span>}
-        </div>
+        {header}
         <div className="social-author">
           <span className="author-avatar" data-tone={tone} aria-hidden="true">{initials}</span>
           <div>
@@ -133,10 +134,27 @@ function SocialCard({ item }: { item: SocialMediaPost }) {
   );
 }
 
-export function ContentCard({ item, featured = false }: { item: ContentItem; featured?: boolean }) {
+export function ContentCard({ item, featured = false, onRemove }: {
+  item: ContentItem;
+  featured?: boolean;
+  onRemove?: () => void;
+}) {
+  const header = (
+    <div className="card-header">
+      <div className="card-context">
+        {featured && item.type === "news"
+          ? <p className="feature-kicker">Featured story</p>
+          : <ContentTypeBadge type={item.type} />}
+        {item.type === "social" && item.category && <span>{item.category}</span>}
+        {item.sample && <span>Sample content</span>}
+      </div>
+      <BookmarkButton item={item} onRemove={onRemove} />
+    </div>
+  );
+
   switch (item.type) {
-    case "news": return <NewsCard item={item} featured={featured} />;
-    case "movie": return <MovieCard item={item} />;
-    case "social": return <SocialCard item={item} />;
+    case "news": return <NewsCard header={header} item={item} featured={featured} />;
+    case "movie": return <MovieCard header={header} item={item} />;
+    case "social": return <SocialCard header={header} item={item} />;
   }
 }

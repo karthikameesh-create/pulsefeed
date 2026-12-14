@@ -3,7 +3,7 @@
 import { Search } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { validQuery } from "@/features/search/query";
+import { normalizeQuery, validQuery } from "@/features/search/query";
 import { submitSearch } from "@/features/search/search-state";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { MobileNavigation } from "./mobile-navigation";
@@ -13,6 +13,7 @@ export function DashboardHeader() {
   const dispatch = useAppDispatch();
   const query = useAppSelector(state => state.search);
   const [raw, setRaw] = useState(query);
+  const [previousQuery, setPreviousQuery] = useState(query);
   const input = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
   const timer = useRef<number | undefined>(undefined);
@@ -20,6 +21,12 @@ export function DashboardHeader() {
   const router = useRouter();
 
   useEffect(() => () => window.clearTimeout(timer.current), [pathname]);
+
+  // The Favorites return link can clear a submitted search while the header stays mounted.
+  if (previousQuery !== query) {
+    setPreviousQuery(query);
+    if (!query && normalizeQuery(raw) === previousQuery) setRaw("");
+  }
 
   function submit(value: string) {
     window.clearTimeout(timer.current);

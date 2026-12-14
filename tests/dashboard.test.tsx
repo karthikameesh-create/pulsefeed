@@ -17,6 +17,7 @@ import { contentApi } from "@/services/content-api";
 import { makeStore } from "@/store/store";
 import { ThemePreference } from "@/features/preferences/theme-preference";
 import { setPreferredNewsCategory, setTheme, toggleContentType, toggleInterest } from "@/features/preferences/preferences-slice";
+import { submitSearch } from "@/features/search/search-state";
 import { StoreProvider } from "@/store/store-provider";
 
 const { usePathname, push } = vi.hoisted(() => ({ push: vi.fn(), usePathname: vi.fn(() => "/") }));
@@ -106,13 +107,13 @@ it("renders the feed heading, landmarks, skip link and enabled search", () => {
 it("renders working route destinations and identifies the current page", () => {
   usePathname.mockReturnValue("/trending");
   render(<StoreProvider><DashboardLayout><TrendingPage /></DashboardLayout></StoreProvider>);
-  expect(screen.getByText("Sample content")).toBeVisible();
+  expect(screen.getAllByText("Sample content")[0]).toBeVisible();
   const nav = within(screen.getByRole("navigation", { name: "Dashboard" }));
 
   for (const [label, href] of [
     ["For You", "/"],
     ["Trending", "/trending"],
-    ["Favorites", "/favorites"],
+    ["Favorites 0 saved", "/favorites"],
     ["Settings", "/settings"],
   ]) {
     expect(nav.getByRole("link", { name: label })).toHaveAttribute("href", href);
@@ -174,11 +175,11 @@ it("shows news sources, movie ratings and social identities in their respective 
   expect(social).toHaveTextContent("Field notes");
 });
 
-it("explains future saving and links back to the feed", () => {
-  render(<FavoritesPage />);
+it("explains the empty collection and links back to the feed", () => {
+  render(<StoreProvider><FavoritesPage /></StoreProvider>);
 
   expect(screen.getByRole("heading", { level: 1, name: "Favorites" })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Saving is coming soon" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "No favorites yet" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Back to your feed" })).toHaveAttribute("href", "/");
 });
 
@@ -342,7 +343,7 @@ it("closes the drawer and focuses the active desktop link at the breakpoint", as
 
 it("opens the mobile drawer, restores focus on dismissal, and closes after selecting a route", async () => {
   const user = userEvent.setup();
-  render(<MobileNavigation />);
+  render(<StoreProvider><MobileNavigation /></StoreProvider>);
   const trigger = screen.getByRole("button", { name: "Open navigation" });
   stubMobileDialog();
 
@@ -661,13 +662,13 @@ it("stores a late continuation only in the original filter", async () => {
 });
 
 it("labels simulated social content and exposes engagement as text only", () => {
-  const { container } = render(<ContentCard item={{
+  const { container } = render(<StoreProvider><ContentCard item={{
     type: "social", id: "social:example", source: "Simulated social post",
     authorName: "Lena Venn", authorHandle: "@demo_focus", authorDescriptor: "Accessibility engineer",
     publishedAt: "2026-05-21T18:20:00Z", category: "Programming and Development",
     title: "Focus after Escape", description: "Where does keyboard focus land?",
     tags: ["Accessibility", "Keyboard"], engagement: { likes: 84, comments: 12, shares: 0 },
-  }} />);
+  }} /></StoreProvider>);
   expect(screen.getByRole("heading", { name: "Focus after Escape" })).toBeVisible();
   for (const text of ["LV", "Lena Venn", "@demo_focus", "Accessibility engineer", "May 21, 2026",
     "Programming and Development", "Where does keyboard focus land?", "Accessibility", "Keyboard",
@@ -677,7 +678,7 @@ it("labels simulated social content and exposes engagement as text only", () => 
   expect(container.querySelector("time")).toHaveAttribute("datetime", "2026-05-21T18:20:00Z");
   const stats = within(screen.getByRole("list", { name: "Simulated engagement" })).getAllByRole("listitem");
   expect(stats.map(item => item.textContent)).toEqual(["84 likes", "12 comments", "0 shares"]);
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.getByRole("button")).toHaveAccessibleName("Bookmark Focus after Escape");
   expect(screen.queryByRole("link")).toBeNull();
 });
 
@@ -878,4 +879,92 @@ it("does not report a genuine miss when sources are unavailable", async () => {
   fireEvent.click(await screen.findByText("Try again"));
   await screen.findByText(/News is unavailable/);
   expect(screen.queryByText("No results found")).toBeNull();
+});
+
+function bookmark(title: string) {
+  return screen.getByRole("button", { name: `Bookmark ${title}` });
+}
+
+it("shares keyboard bookmarks for featured and standard news, movies and posts across feed and search", async () => {
+  const user = userEvent.setup();
+  const store = makeStore();
+  const view = dashboard(store);
+  await screen.findAllByRole("article");
+  const [featured, news, movie, post] = sampleFeed;
+  const button = bookmark(featured.title);
+  expect(button.closest("article")).toHaveClass("featured-card");
+  expect(button).toHaveAttribute("aria-pressed", "false");
+  button.focus();
+  await user.keyboard("{Enter}");
+  expect(button).toHaveAttribute("aria-pressed", "true");
+  await user.keyboard(" ");
+  expect(button).toHaveAttribute("aria-pressed", "false");
+  for (const item of [featured, news, movie, post]) await user.click(bookmark(item.title));
+  expect(screen.getByRole("link", { name: "Favorites 4 saved" })).toBeVisible();
+  expect(api).toHaveBeenCalledTimes(1);
+
+  api.mockResolvedValueOnce(page([first, second]));
+  submit("train");
+  await screen.findByText(first.title);
+  expect(bookmark(first.title)).toHaveAttribute("aria-pressed", "true");
+  await user.click(bookmark(first.title));
+  await user.click(bookmark(first.title));
+  expect(api).toHaveBeenCalledTimes(2);
+  view.rerender(<Provider store={store}><FavoritesPage /></Provider>);
+  act(() => {
+    store.dispatch(contentApi.util.resetApiState());
+    store.dispatch(toggleContentType("news"));
+    store.dispatch(setTheme("light"));
+  });
+  expect(screen.getByText(first.title)).toBeVisible();
+  expect(screen.getByText(news.title)).toBeVisible();
+  expect(screen.getByText("Showing 4 of 4 saved")).toBeVisible();
+  expect(api).toHaveBeenCalledTimes(2);
+});
+
+it("keeps Trending disclosures, filters locally and restores focus through both empty states", async () => {
+  const user = userEvent.setup();
+  const store = makeStore();
+  const view = render(<Provider store={store}><DashboardLayout><TrendingPage /></DashboardLayout></Provider>);
+  const [news, movie, post] = sampleTrending;
+  for (const item of [news, movie, post]) await user.click(bookmark(item.title));
+  stubMobileDialog();
+  await user.click(screen.getByRole("button", { name: "Open navigation" }));
+  expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Favorites 3 saved" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Close navigation" }));
+  view.rerender(<Provider store={store}><DashboardLayout><FavoritesPage /></DashboardLayout></Provider>);
+  for (const [name, item] of [["News", news], ["Social", post], ["Movies", movie]] as const) {
+    await user.click(screen.getByRole("button", { name }));
+    expect(screen.getByText("Showing 1 of 3 saved")).toBeVisible();
+    const card = within(screen.getByRole("article"));
+    expect(card.getByText(item.title)).toBeVisible();
+    expect(card.getByText("Sample content")).toBeVisible();
+  }
+  bookmark(movie.title).focus();
+  await user.keyboard("{Enter}");
+  const heading = screen.getByRole("heading", { name: "Saved items" });
+  expect(heading).toHaveFocus();
+  expect(screen.getByText("No favorites in this category")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Favorites 2 saved" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Show all favorites" }));
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+  await user.click(bookmark(news.title));
+  await user.click(bookmark(post.title));
+  expect(heading).toHaveFocus();
+  expect(screen.getByText("No favorites yet")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Favorites 0 saved" })).toBeVisible();
+  expect(api).not.toHaveBeenCalled();
+});
+
+it("returns from empty Favorites to the personalized feed even with an active search", () => {
+  const store = makeStore();
+  store.dispatch(submitSearch("train"));
+  usePathname.mockReturnValue("/favorites");
+  render(<Provider store={store}><DashboardLayout><FavoritesPage /></DashboardLayout></Provider>);
+  expect(searchBox()).toHaveValue("train");
+  window.addEventListener("click", event => event.preventDefault(), { once: true });
+  fireEvent.click(screen.getByRole("link", { name: "Back to your feed" }));
+  expect(store.getState().search).toBe("");
+  expect(searchBox()).toHaveValue("");
+  expect(api).not.toHaveBeenCalled();
 });

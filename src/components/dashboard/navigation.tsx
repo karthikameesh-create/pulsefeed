@@ -4,6 +4,19 @@ import { Bookmark, LayoutGrid, Settings, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { selectFavoriteCount } from "@/features/favorites/favorites-slice";
+import { useAppSelector } from "@/store/hooks";
+
+function FavoriteCount() {
+  const count = useAppSelector(selectFavoriteCount);
+  return (
+    <span className="favorite-count">
+      <span aria-hidden="true">{count > 999 ? "999+" : count}</span>
+      <span className="sr-only">{count} saved</span>
+    </span>
+  );
+}
+
 const routes = [
   { href: "/", label: "For You", Icon: LayoutGrid },
   { href: "/trending", label: "Trending", Icon: TrendingUp },
@@ -30,7 +43,8 @@ export function Navigation({ onSelect }: { onSelect?: () => void }) {
               }}
             >
               <Icon size={18} aria-hidden="true" />
-              {label}
+              {label}{" "}
+              {href === "/favorites" && <FavoriteCount />}
             </Link>
           </li>
         ))}
