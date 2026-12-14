@@ -11,6 +11,8 @@ import { contentApi, type FeedPage } from "@/services/content-api";
 import Link from "next/link";
 import { useAppSelector } from "@/store/hooks";
 import { selectEnabledContentTypes, selectPreferredNewsCategory, selectSelectedInterests } from "../preferences/preferences-slice";
+import { FeedGrid } from "../ordering/feed-grid";
+import { orderKey } from "../ordering/ordering-slice";
 import { feedArgs } from "./preferences";
 import { z } from "zod";
 
@@ -66,20 +68,25 @@ export function FeedFilters() {
   const category = useAppSelector(selectPreferredNewsCategory);
   const enabled = useAppSelector(selectEnabledContentTypes);
   const interests = useAppSelector(selectSelectedInterests);
-  const feed = contentApi.useGetFeedInfiniteQuery(q ? skipToken : feedArgs(filter, category, enabled, interests));
+  const args = q ? skipToken : feedArgs(filter, category, enabled, interests);
+  const feed = contentApi.useGetFeedInfiniteQuery(args);
+  const context = args === skipToken ? null : orderKey(args);
+  const [editing, setEditing] = useState<string | null>(null);
+  if (editing && editing !== context) setEditing(null);
   const search = contentApi.useSearchInfiniteQuery(q ? { q, type: filter } : skipToken);
   const { currentData, isFetching, error, refetch, fetchNextPage, hasNextPage } =
     q ? search : feed;
   const pages = currentData?.pages;
   const last = pages?.at(-1);
   const { visible, added } = useMemo(() => collect(pages), [pages]);
+  const featured = visible[0]?.type === "news" ? visible[0] : undefined;
   const failure = unavailable.safeParse(error);
   const sources = failure.success ? sourceStatus(failure.data.data.providers)
     : last && !error ? sourceStatus(last.providers) : undefined;
   const message = sources?.message || (q ? "Search is temporarily unavailable." : "The feed is temporarily unavailable.");
   const recover = !error && last?.status === "partial" && sources?.retryable;
   const more = useRef<HTMLButtonElement>(null);
-  const automatic = hasNextPage && added && (last?.status === "success" || sources?.disabledOnly) && !isFetching && !error;
+  const automatic = !editing && hasNextPage && added && (last?.status === "success" || sources?.disabledOnly) && !isFetching && !error;
 
   useEffect(() => {
     const button = more.current;
@@ -142,16 +149,21 @@ export function FeedFilters() {
           {visible.length ? (
             <section aria-labelledby="feed-items">
               <h2 id="feed-items" className="sr-only">Feed items</h2>
-              <ul className="content-grid">
-                {visible.map((item, index) => {
-                  const featured = index === 0 && item.type === "news";
-                  return (
-                    <li key={item.id} className={featured ? "featured-entry" : undefined}>
-                      <ContentCard item={item} featured={featured} />
+              {context ? (
+                <>
+                  {featured && <ContentCard item={featured} featured />}
+                  <FeedGrid key={context} context={context} items={featured ? visible.slice(1) : visible}
+                    editing={editing === context} toggle={() => setEditing(editing ? null : context)} />
+                </>
+              ) : (
+                <ul className="content-grid">
+                  {visible.map(item => (
+                    <li key={item.id} className={item === featured ? "featured-entry" : undefined}>
+                      <ContentCard item={item} featured={item === featured} />
                     </li>
-                  );
-                })}
-              </ul>
+                  ))}
+                </ul>
+              )}
             </section>
           ) : last.status === "success" && !error && !hasNextPage ? (
             <EmptyState

@@ -1,0 +1,74 @@
+"use client";
+
+import { Check, ListOrdered, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { DndProvider } from "react-dnd";
+import { HTML5Backend } from "react-dnd-html5-backend";
+import { ContentCard } from "@/components/content/content-card";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import type { ContentItem } from "@/types/content";
+import { moveCard, orderedItems, type DragCard } from "./order";
+import { maxOrderSize, resetOrder, selectOrder, setOrder } from "./ordering-slice";
+import { ReorderableContentCard } from "./reorderable-content-card";
+
+export function FeedGrid({ items, context, editing, toggle }: {
+  items: ContentItem[];
+  context: string;
+  editing: boolean;
+  toggle: () => void;
+}) {
+  const dispatch = useAppDispatch();
+  const saved = useAppSelector(state => selectOrder(state, context));
+  const [announcement, announce] = useState("");
+  const cards = saved ? orderedItems(items, saved) : items;
+  const limited = cards.length > maxOrderSize;
+
+  function move(source: DragCard, target: string) {
+    const result = moveCard(cards, context, source, target);
+    if (!result) return;
+    dispatch(setOrder({ context, ids: result.ids }));
+    announce(`${result.title} moved to position ${result.position} of ${cards.length}.`);
+  }
+
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center gap-x-3">
+        {(editing || (!limited && cards.length > 1)) && (
+          <button type="button" className="action-link" onClick={toggle}>
+            {editing ? <Check size={16} /> : <ListOrdered size={16} />}
+            {editing ? "Done" : "Customize order"}
+          </button>
+        )}
+        {saved && (
+          <button type="button" className="action-link" onClick={() => {
+            dispatch(resetOrder(context));
+            announce("Recommended order restored.");
+          }}>
+            <RotateCcw size={16} /> Reset order
+          </button>
+        )}
+      </div>
+      {editing && !limited && (
+        <p className="mb-3 text-sm text-muted">
+          Drag a handle onto another card or use the arrows to move earlier or later.
+          Changes apply only to this For You view for this session. Featured news stays fixed.
+        </p>
+      )}
+      {limited && <p className="mb-3 text-sm text-muted">Reordering pauses above {maxOrderSize} loaded cards. All cards remain visible.</p>}
+      <p className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
+      {editing && !limited ? (
+        <DndProvider backend={HTML5Backend}>
+          <ul className="content-grid">
+            {cards.map((item, index) => (
+              <ReorderableContentCard key={item.id} items={cards} index={index} context={context} move={move} />
+            ))}
+          </ul>
+        </DndProvider>
+      ) : (
+        <ul className="content-grid">
+          {cards.map(item => <li key={item.id}><ContentCard item={item} /></li>)}
+        </ul>
+      )}
+    </>
+  );
+}

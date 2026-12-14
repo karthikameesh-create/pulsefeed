@@ -2,11 +2,17 @@
 
 This tracker reflects the available assignment summary. Cross-check it against the original PGAGI Consultancy Pvt. Ltd. assignment before final submission.
 
-## Phase 4F.2 status
+## Phase 5A feed ordering
 
-The Phase 4F.1 baseline passed 196 tests and a clean external production build. Live NewsAPI and TMDB Bearer integration checks predate this correction pass. Phase 4F.2 passed ESLint, TypeScript and 213 tests across 11 files with mocked HTTP. Earlier phase counts below are historical. The sandbox denied Turbopack permission to bind a port during CSS processing. A clean build of these changes remains pending in WSL.
+**Customize order** applies to loaded For You cards in All, News, Movies and Social. A leading news story in the original unique results stays featured outside the grid. Search keeps relevance order, Trending keeps provider rankings and Favorites stays newest first.
 
-Favorites save session snapshots across routes. Browser persistence, React DnD, Framer Motion, Playwright E2E, GitHub Actions CI and real-browser accessibility verification remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
+Drag a handle to another card to take its position, or use the labeled Move earlier and Move later buttons with a keyboard or touch. The buttons retain focus on the moved card and a polite live region announces its new position. **Done** closes the controls. **Reset order** restores recommendations for this view alone. React DnD 16.0.1 uses the HTML5 backend only during customization. Native touch dragging and keyboard dragging are unsupported.
+
+The Redux `ordering.orders` map stores stable ID lists for up to 24 views, evicting the least recently edited view first. Keys use canonical `feedArgs` fields (filter, effective news category, sources and interests). Theme and cursors are excluded. Navigation restores saved orders within the store session. Refresh clears them. Above 2,000 ordinary cards, editing pauses and every card remains visible.
+
+The grid reads deduplicated pages without changing RTK Query. It skips unavailable saved IDs and appends unsaved cards in provider order. A valid drop or button press resolves current IDs and commits once. Hover and cancellation write nothing. Manual Load more and retries remain available during customization. Automatic loading resumes after Done with a fresh scroll and the existing pagination guards.
+
+Phase 5A passed 225 tests across 13 files with mocked HTTP, including React DnD TestBackend simulations. ESLint and TypeScript passed. Turbopack could not bind a port while processing CSS in the sandbox (OS error 1). External production build validation, real pointer and responsive checks, Phase 5C browser persistence, Framer Motion, Playwright E2E, GitHub Actions CI and real-browser accessibility verification remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
 
 The [source layout](../README.md#architecture) separates dashboard and API routes in `src/app`, session features in `src/features`, RTK Query endpoints in `src/services` and provider policies, ranking and aggregation in `src/server`.
 
@@ -27,7 +33,7 @@ The [source layout](../README.md#architecture) separates dashboard and API route
 | 11 | Configurable user preferences | In Progress | Redux editing and feed integration implemented. Persistence remains. |
 | 12 | Debounced cross-category search | In Progress | Implemented with mocked provider and dashboard tests. Browser verification remains. |
 | 13 | Pagination or infinite scrolling | In Progress | Independent feed cursors tested. Incremental loading tested in jsdom. Browser checks remain. |
-| 14 | React DnD content reordering | Pending | Implement reordering. |
+| 14 | React DnD content reordering | In Progress | Session ordering and accessible controls pass automated tests. Real browser pointer and layout checks remain. |
 | 15 | Dark/light theme with persistence | In Progress | Dark, Light and System work across routes. Persistence remains for Phase 5. |
 | 16 | Framer Motion animations | Pending | Implement motion with reduced-motion support. |
 | 17 | Loading, error, empty and partial API failure states | In Progress | Reusable skeleton, error, empty, and image fallback components exist. Tests cover retry, the Favorites empty state, and image fallback. Dashboard tests cover partial results, disabled news and retries. |
@@ -141,7 +147,7 @@ The existing Redux store adds a sorted entity adapter under `favorites`. Its ord
 
 Featured and standard news, movies and simulated social cards share a keyboard-operable pressed bookmark button across feed, search, Trending and Favorites. Saved samples remain labeled. Both navigation layouts show the total. Favorites filters independently by All, News, Movies or Social, announces matching counts and focuses the collection heading after removal. Separate empty states offer a return to the personalized feed or a filter reset.
 
-Persistence, reordering, animations, browser and Playwright verification, CI, attribution, deployment, demo and final assignment review remain outstanding.
+Persistence, animations, browser and Playwright verification, CI, attribution, deployment, demo and final assignment review remain outstanding.
 
 Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and seven new) and Git whitespace checks. HTTP responses were mocked. Build verification was tracked separately at this milestone.
 

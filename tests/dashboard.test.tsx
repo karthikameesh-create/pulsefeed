@@ -1120,3 +1120,84 @@ it("keeps an active search continuation isolated through theme changes and clear
   expect(screen.getByText(first.title)).toBeVisible();
   expect(api).toHaveBeenCalledTimes(3);
 });
+
+function cardTitles() {
+  return screen.getAllByRole("heading", { level: 3 }).map(heading => heading.textContent);
+}
+
+it("moves ordinary cards by keyboard, keeps focus and bookmarks, then restores recommendations", async () => {
+  const user = userEvent.setup();
+  const store = makeStore();
+  api.mockResolvedValueOnce(page([first, second, social]));
+  dashboard(store);
+  await user.click(await screen.findByText("Customize order"));
+  const earlier = (title: string) => screen.getByRole("button", { name: `Move earlier: ${title}` });
+  const later = (title: string) => screen.getByRole("button", { name: `Move later: ${title}` });
+  expect(earlier(second.title)).toBeDisabled();
+  expect(later(social.title)).toBeDisabled();
+  expect(screen.queryByLabelText(`Move later: ${first.title}`)).toBeNull();
+  later(second.title).focus();
+  await user.keyboard("{Enter}");
+  expect(earlier(second.title)).toHaveFocus();
+  expect(screen.getByText(`${second.title} moved to position 2 of 2.`)).toHaveAttribute("aria-live", "polite");
+  expect(cardTitles()).toEqual([first.title, social.title, second.title]);
+  expect(bookmark(first.title).closest("article")).toHaveClass("featured-card");
+  await user.keyboard(" ");
+  expect(cardTitles()).toEqual([first.title, second.title, social.title]);
+  await user.click(earlier(social.title));
+  await user.click(bookmark(social.title));
+  await user.click(screen.getByText("Done"));
+  expect(screen.queryByLabelText(/Move earlier/)).toBeNull();
+  act(() => { store.dispatch(setTheme("light")); });
+  expect(cardTitles()).toEqual([first.title, social.title, second.title]);
+  await user.click(screen.getByText("Reset order"));
+  expect(cardTitles()).toEqual([first.title, second.title, social.title]);
+  expect(bookmark(social.title)).toHaveAttribute("aria-pressed", "true");
+  expect(api).toHaveBeenCalledOnce();
+});
+
+it("pauses automatic loading while editing, appends unique cards and restores order after search", async () => {
+  const observers = paginationObservers();
+  const movie = sampleFeed[2];
+  api.mockResolvedValueOnce(page([social, movie], "more"))
+    .mockResolvedValueOnce(page([movie, second]))
+    .mockResolvedValueOnce(page([social, movie]));
+  dashboard();
+  await screen.findByText("Customize order");
+  fireEvent.scroll(window);
+  fireEvent.click(screen.getByText("Customize order"));
+  fireEvent.click(screen.getByLabelText(`Move earlier: ${movie.title}`));
+  act(() => observers[0].intersect());
+  expect(api).toHaveBeenCalledOnce();
+  fireEvent.click(loadMore());
+  await screen.findByText(second.title);
+  expect(cardTitles()).toEqual([movie.title, social.title, second.title]);
+  submit("train");
+  await screen.findByText("2 results loaded");
+  expect(cardTitles()).toEqual([social.title, movie.title]);
+  expect(screen.queryByText("Customize order")).toBeNull();
+  expect(screen.queryByText("Done")).toBeNull();
+  fireEvent.keyDown(searchBox(), { key: "Escape" });
+  expect(screen.getByText("Customize order")).toBeVisible();
+  expect(cardTitles()).toEqual([movie.title, social.title, second.title]);
+  expect(api).toHaveBeenCalledTimes(3);
+});
+
+it("scopes handles and saved orders to the current view across filters and remounts", async () => {
+  const store = makeStore();
+  const movie = sampleFeed[2];
+  api.mockResolvedValueOnce(page([social, movie])).mockResolvedValueOnce(page([movie, sampleFeed[5]]));
+  const view = dashboard(store);
+  fireEvent.click(await screen.findByText("Customize order"));
+  expect(screen.getAllByTitle("Drag to reorder")[0]).toHaveAttribute("draggable", "true");
+  expect(bookmark(movie.title)).not.toHaveAttribute("draggable", "true");
+  fireEvent.click(screen.getByLabelText(`Move later: ${social.title}`));
+  fireEvent.click(screen.getByRole("button", { name: "Movies" }));
+  await screen.findByText("Customize order");
+  expect(screen.queryByText("Reset order")).toBeNull();
+  view.unmount();
+  dashboard(store);
+  expect(cardTitles()).toEqual([movie.title, social.title]);
+  expect(screen.queryByText("Done")).toBeNull();
+  expect(api).toHaveBeenCalledTimes(2);
+});

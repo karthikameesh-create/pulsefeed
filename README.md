@@ -4,11 +4,17 @@ PulseFeed is a personalized content intelligence dashboard in development. Its g
 
 Built by Ameesh Karthik for the Software Development Engineer internship assignment at PGAGI Consultancy Pvt. Ltd.
 
-## Phase 4F.2 status
+## Phase 5A feed ordering
 
-The Phase 4F.1 baseline passed 196 tests and a clean external production build. Live NewsAPI and TMDB Bearer integration checks predate this correction pass. Phase 4F.2 passed ESLint, TypeScript and 213 tests across 11 files with mocked HTTP. Earlier phase counts below are historical. The sandbox denied Turbopack permission to bind a port during CSS processing. A clean build of these changes remains pending in WSL.
+**Customize order** applies to loaded For You cards in All, News, Movies and Social. A leading news story in the original unique results stays featured outside the grid. Search keeps relevance order, Trending keeps provider rankings and Favorites stays newest first.
 
-Favorites save session snapshots across routes. Browser persistence, React DnD, Framer Motion, Playwright E2E, GitHub Actions CI and real-browser accessibility verification remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
+Drag a handle to another card to take its position, or use the labeled Move earlier and Move later buttons with a keyboard or touch. The buttons retain focus on the moved card and a polite live region announces its new position. **Done** closes the controls. **Reset order** restores recommendations for this view alone. React DnD 16.0.1 uses the HTML5 backend only during customization. Native touch dragging and keyboard dragging are unsupported.
+
+The Redux `ordering.orders` map stores stable ID lists for up to 24 views, evicting the least recently edited view first. Keys use canonical `feedArgs` fields (filter, effective news category, sources and interests). Theme and cursors are excluded. Navigation restores saved orders within the store session. Refresh clears them. Above 2,000 ordinary cards, editing pauses and every card remains visible.
+
+The grid reads deduplicated pages without changing RTK Query. It skips unavailable saved IDs and appends unsaved cards in provider order. A valid drop or button press resolves current IDs and commits once. Hover and cancellation write nothing. Manual Load more and retries remain available during customization. Automatic loading resumes after Done with a fresh scroll and the existing pagination guards.
+
+Phase 5A passed 225 tests across 13 files with mocked HTTP, including React DnD TestBackend simulations. ESLint and TypeScript passed. Turbopack could not bind a port while processing CSS in the sandbox (OS error 1). External production build validation, real pointer and responsive checks, Phase 5C browser persistence, Framer Motion, Playwright E2E, GitHub Actions CI and real-browser accessibility verification remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
 
 ## Stack
 
@@ -68,7 +74,7 @@ The social feed and automated tests require no API credentials. For local provid
 
 Trending uses the shared content cards and bookmark controls. Existing saved fixtures retain their sample labels.
 
-Favorites work across dashboard routes for the current session. Browser persistence and drag-and-drop remain open. See the [assignment requirements tracker](docs/requirements.md).
+Favorites work across dashboard routes for the current session. Custom orders also last for the current session. See the [assignment requirements tracker](docs/requirements.md).
 
 ## Phase 3A server providers
 
@@ -188,7 +194,7 @@ Phase 3B passed 109 tests across seven files, including 70 existing tests and 39
 
 For You subscribes to `contentApi.useGetFeedInfiniteQuery` in the existing Redux store (`pulseFeedApi`). Only the active argument’s `currentData` renders. RTK Query keys pages by the selected type, effective headline category, sources and interests, retains them for 120 seconds after the last subscriber leaves and restores them on return. There is no polling, focus refresh, automatic retry or second copy in Redux. This in-memory cache is independent of HTTP no-store and server provider caching.
 
-The first GET omits the cursor. Load more passes through the exact next cursor when hasMore is true and the cursor is present and unused. The grid preserves server and page order, keeping the first item per ID. Only a leading news article becomes featured. NewsAPI headlines and TMDB movies depend on provider availability. Social posts are simulated.
+The first GET omits the cursor. Load more passes through the exact next cursor when hasMore is true and the cursor is present and unused. By default the grid preserves server and page order, keeping the first item per ID. Only a leading news article becomes featured. NewsAPI headlines and TMDB movies depend on provider availability. Social posts are simulated.
 
 After a successful page or a partial page affected only by disabled news adds unique items, a fresh window scroll arms an IntersectionObserver on Load more. One intersection disconnects it and requests one page. Pending requests, errors, temporary provider failures, empty pages and duplicate-only pages suspend automatic loading. Filter changes and unmounts clean up observation. Manual continuation can resume progress when the cursor remains valid. The opaque cursor may cover only unavailable sources, so a manual request can still return 503.
 
@@ -269,7 +275,7 @@ Favorites reads directly from Redux. The All, News, Movies and Social filters ar
 
 The native bookmark button supports Enter and Space, a visible focus ring, outlined and filled icons and an accessible pressed state. Removing a card in Favorites returns focus to Saved items. The count announces filter changes. The empty collection’s return link clears a submitted search to show the personalized feed.
 
-Refreshing clears the collection. Persistence is planned for Phase 5. Reordering, motion, browser and end-to-end checks, CI, attribution, deployment, the demo and assignment review remain open.
+Refreshing clears the collection. Persistence is planned for Phase 5. Motion, browser and end-to-end checks, CI, attribution, deployment, the demo and assignment review remain open.
 
 Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and seven new) and Git whitespace checks. HTTP responses were mocked. Build verification was tracked separately at this milestone.
 

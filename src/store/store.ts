@@ -1,3 +1,4 @@
+import { orderingReducer } from "@/features/ordering/ordering-slice";
 import { favoritesReducer } from "@/features/favorites/favorites-slice";
 import { searchReducer } from "@/features/search/search-state";
 import { combineReducers, configureStore } from "@reduxjs/toolkit";
@@ -8,6 +9,7 @@ import { contentApi } from "@/services/content-api";
 const rootReducer = combineReducers({
   preferences: preferencesReducer,
   favorites: favoritesReducer,
+  ordering: orderingReducer,
   search: searchReducer,
   [contentApi.reducerPath]: contentApi.reducer,
 });
