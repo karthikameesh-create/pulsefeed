@@ -56,11 +56,11 @@ The social feed and automated tests require no API credentials. For local provid
 | Route | Current behavior |
 | --- | --- |
 | `/` | API feed and search results with content filters and cursor pagination |
-| `/trending` | Six editorial selections from preview fixtures |
+| `/trending` | Recent headlines, weekly movies and simulated discussions |
 | `/favorites` | Session bookmarks with category filters and removal |
 | `/settings` | Content types, interests, headline category, appearance and reset controls |
 
-Trending is marked as sample content. The fixtures use the shared `ContentItem` union, stable IDs, fixed dates, and local artwork. Movie scores are illustrative. The Trending picks are editorially selected.
+Trending uses the shared content cards and bookmark controls. Existing saved fixtures retain their sample labels.
 
 Saving, preference persistence, and drag-and-drop are planned for later phases. See the [assignment requirements tracker](docs/requirements.md).
 
@@ -182,7 +182,7 @@ Phase 3B passed 109 tests across seven files, including 70 existing tests and 39
 
 For You subscribes to `contentApi.useGetFeedInfiniteQuery` in the existing Redux store (`pulseFeedApi`). Only the active argument’s `currentData` renders. RTK Query keys pages by the selected type, effective headline category, sources and interests, retains them for 120 seconds after the last subscriber leaves and restores them on return. There is no polling, focus refresh, automatic retry or second copy in Redux. This in-memory cache is independent of HTTP no-store and server provider caching.
 
-The first GET omits the cursor. Load more passes through the exact next cursor when hasMore is true and the cursor is present and unused. The grid preserves server and page order, keeping the first item per ID. Only a leading news article becomes featured. NewsAPI headlines and TMDB movies depend on provider availability. Social posts are simulated. Trending supplies editorial preview fixtures, which retain sample labels when saved.
+The first GET omits the cursor. Load more passes through the exact next cursor when hasMore is true and the cursor is present and unused. The grid preserves server and page order, keeping the first item per ID. Only a leading news article becomes featured. NewsAPI headlines and TMDB movies depend on provider availability. Social posts are simulated.
 
 After a successful page adds unique items, a fresh window scroll arms an IntersectionObserver on Load more. One intersection disconnects it and requests one page. Pending requests, errors, partial results (including failed or disabled providers), empty pages and duplicate-only pages suspend automatic loading. Filter changes and unmounts clean up observation. Manual continuation can resume progress when the cursor remains valid. The opaque cursor may cover only unavailable sources, so a manual request can still return 503.
 
@@ -190,7 +190,7 @@ Initial skeletons give way to cards, an empty state or a controlled error. Parti
 
 For partial results, **Load more and retry sources** continues the active filter with its existing cursor. Successful sources can advance while failed sources retry their retained pages. The latest response replaces the warning. Switching filters keeps their caches independent. Disabled news is identified separately. A disabled-only partial page retains ordinary Load more when pagination is possible. Without a usable cursor, the dashboard keeps existing results and offers no continuation.
 
-News without approved artwork uses a full-width featured story or a compact standard card. Only explicitly associated, allowlisted local illustrations appear, including the Trending selection. Publisher images are never requested. Lazy movie posters require HTTPS on `image.tmdb.org/t/p/w500/` with one raster filename. Only the extension is case-insensitive. Next image optimization restricts the origin and path depth and excludes queries and redirects. Missing, unsupported and failed posters use fixed-frame local icons.
+News without approved artwork uses a full-width featured story or a compact standard card. Only explicitly associated, allowlisted local illustrations appear. Publisher images are never requested. Lazy movie posters require HTTPS on `image.tmdb.org/t/p/w500/` with one raster filename. Only the extension is case-insensitive. Next image optimization restricts the origin and path depth and excludes queries and redirects. Missing, unsupported and failed posters use fixed-frame local icons.
 
 ## Phase 3D.2 validation
 
@@ -202,7 +202,7 @@ Phase 3D.2 passed 128 tests across seven files with mocked HTTP. A fresh externa
 
 The server-only dataset contains 60 simulated posts from 18 fictional profiles. Each default page mixes interests. Technology and AI has 12 posts, Programming and Development and Career and Education have 10 each, Movies and Entertainment and Science and Innovation have eight each, and Business and Startups and Lifestyle and Design have six each.
 
-Fixed ISO timestamps, author identities, categories, tags and simulated likes, comments and shares are available for personalization and search and future trending. The counts are read-only. No social service, credentials or network requests are involved. Trending retains its separate preview fixtures.
+Fixed ISO timestamps, author identities, categories, tags and simulated likes, comments and shares are available for personalization, search and Trending. The counts are read-only. No social service, credentials or network requests are involved.
 
 Lint, type checking, 131 tests across seven files and Git whitespace checks passed. The developer reported a clean Phase 3D.2 build and working providers in development. The developer subsequently verified a clean Phase 3E build. Browser checks remain pending.
 
@@ -229,7 +229,7 @@ The client and route normalize lists in registry order. Clearing interests omits
 - **Relevance** adds 50 for a selected primary social category, 30 for any matching tag and 20 for any matching title, description or social author descriptor. Each signal counts once across all selected topics. The maximum is 100. Matching uses a small case-insensitive English dictionary with word boundaries and phrases. News has category tags, movies currently have only text signals. All or no interests score zero. Ambiguous words can match and synonyms can be missed.
 - **Ordering** preserves source order on ties. The server sorts all 60 fictional social posts before slicing six per page, retaining unmatched posts. Remote ranking covers only each retrieved provider page. News, movies and social rotate one card per available source each round. Longer lists fill the tail. The client appends unique IDs without reranking earlier pages. Upstream lists may shift between requests.
 
-These rules use explicit session choices only. There is no behavioral history, collaborative filtering, AI inference or global upstream ranking. Dynamic Trending and persistence remain pending.
+These rules use explicit session choices only. There is no behavioral history, collaborative filtering, AI inference or global upstream ranking. Persistence remains pending.
 
 Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. The developer will run the clean production build separately.
 
@@ -263,6 +263,18 @@ Favorites reads directly from Redux. The All, News, Movies and Social filters ar
 
 The native bookmark button supports Enter and Space, a visible focus ring, outlined and filled icons and an accessible pressed state. Removing a card in Favorites returns focus to Saved items. The count announces filter changes. The empty collection’s return link clears a submitted search to show the personalized feed.
 
-Refreshing clears the collection. Persistence is planned for Phase 5. Dynamic Trending, reordering, motion, browser and end-to-end checks, CI, attribution, deployment, the demo and assignment review remain open.
+Refreshing clears the collection. Persistence is planned for Phase 5. Reordering, motion, browser and end-to-end checks, CI, attribution, deployment, the demo and assignment review remain open.
 
 Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and seven new) and Git whitespace checks. HTTP responses were mocked. The developer will run the clean production build separately.
+
+## Phase 4E dynamic Trending
+
+`GET /api/trending` accepts no parameters. The response contains an overall `status` and `sections.newsapi`, `sections.tmdb` and `sections.social`. Each section has a success or failed status, up to six unique normalized items and a safe error code on failure. Successful and partial results return 200, including empty lists. Unknown parameters return 400, complete provider failure returns 503 and internal errors return 500. Responses use `private, no-store`.
+
+- Recent headlines sorts the first ten general NewsAPI headlines by publication time, newest first. Missing or invalid dates come last. Ties keep provider order. This measures recency only. News requires development mode, `FEED_NEWS_SOURCE=newsapi` and a server key. Public use requires appropriate licensing.
+- Trending movies this week follows TMDB’s first English (en-US) page at `/3/trending/movie/week`, skipping malformed, explicitly adult and duplicate records. Ratings are display metadata.
+- High-engagement discussions ranks all 60 fictional posts by simulated likes + 2 × comments + 3 × shares. Missing counts contribute zero. Ties keep dataset order. Computation is local on each request.
+
+The server shares the feed’s process-local cache (128 completed entries and up to 128 pending keys). Identical requests coalesce. Successful general headlines last five minutes and weekly movies last fifteen minutes under a distinct key. Search has a separate cache. Failures are retried on demand. These bounds do not enforce production quotas across processes.
+
+The dashboard uses one argument-free RTK Query entry retained for 120 seconds after the last subscriber leaves. There is no polling. Manual retry requests the overview again while keeping previous results visible during loading. Preferences, search, filters and bookmarks do not change this query.

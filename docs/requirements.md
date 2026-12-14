@@ -13,7 +13,7 @@ This tracker reflects the available assignment summary. Cross-check it against t
 | 5 | Mock social media API | In Progress | Deterministic simulated provider implemented separately from fixtures. Available via the feed route. |
 | 6 | Personalized unified content feed | In Progress | Preference-aware retrieval and deterministic ranking implemented. Browser verification remains. |
 | 7 | Responsive sidebar and header | In Progress | Shared shell, active links, skip link, and native modal navigation are implemented. Each route has a distinct document title for route announcements. jsdom tests cover drawer dismissal and focus transfer to the active desktop link at the breakpoint. Browser viewport and native keyboard checks remain. |
-| 8 | Trending section | Verified | The route renders a labeled editorial subset of six fixtures. Automated tests cover the heading and card count. |
+| 8 | Trending section | Verified | Three dynamic sections with up to six items each. Automated tests cover ranking, caching, partial failures, retry and bookmarks. |
 | 9 | Favorites section | Verified | Session bookmarks, filtering, cache independence, accessible removal and navigation counts have automated coverage. Browser checks remain. |
 | 10 | Settings section | Verified | Settings controls, keyboard interaction, reset and navigation within a session are covered by jsdom tests. Editing is tracked under configurable preferences. |
 | 11 | Configurable user preferences | In Progress | Redux editing and feed integration implemented. Persistence remains. |
@@ -65,7 +65,7 @@ Vitest passed 109 tests in seven files (70 prior and 39 new). Remote verificatio
 
 ## Phase 3C evidence
 
-- For You uses the existing RTK Query infinite endpoint cache keyed by type, effective category and canonical source and interest selections. Inactive pages expire after 120 seconds. No polling or focus refetch runs. News and movies use provider results, social posts are simulated and Trending remains a labeled fixture preview.
+- For You uses the existing RTK Query infinite endpoint cache keyed by type, effective category and canonical source and interest selections. Inactive pages expire after 120 seconds. No polling or focus refetch runs. News and movies use provider results, social posts are simulated.
 - The first request omits the cursor. Further pages require hasMore and an unused opaque nextCursor. The first occurrence per ID wins in page order. A fresh scroll and button intersection allow one automatic request after a successful page adds unique items. Pending, partial, failed, empty and duplicate-only pages block automatic requests. Manual continuation and same-page retry preserve prior cards. Partial warnings name unavailable sources. Disabled-only failures have no retry.
 - News uses local artwork only. Next accepts HTTPS TMDB posters under `image.tmdb.org/t/p/w500/` with one filename, no query and no redirects. The component validates raster filenames and falls back locally on rejection or failure.
 - Lint, type checking and 121 tests in seven files passed. Twelve new dashboard cases use isolated stores or image renders. Remote HTTP is mocked.
@@ -89,7 +89,7 @@ Use Tab and Enter or Space to activate Load more. Hold the response and check th
 
 ## Phase 3E simulated community content
 
-The local provider serves 60 posts from 18 fictional profiles across seven interest categories. Fixed IDs, ISO publication timestamps, primary categories, tags and deterministic simulated engagement support personalization and search and future trending. Social cards disclose the simulation and present likes, comments and shares as read-only statistics. Interactive social features remain deferred.
+The local provider serves 60 posts from 18 fictional profiles across seven interest categories. Fixed IDs, ISO publication timestamps, primary categories, tags and deterministic simulated engagement support personalization, search and Trending. Social cards disclose the simulation and present likes, comments and shares as read-only statistics. Interactive social features remain deferred.
 
 Six posts per default page yield ten pages with no continuation after page ten. The provider still accepts sizes 1–20. A full initial unified response contains 10 articles, 20 movies and six posts. Tests cover the [category distribution](../README.md#phase-3e-community-feed), profile consistency, cursor traversal, aggregation and accessible rendering.
 
@@ -111,7 +111,7 @@ Canonical `sources` and `interests` lists extend All content requests, RTK cache
 
 Selected social category (+50), matching tags (+30) and whole-word or phrase matches in title, description or profile descriptor (+20) count once per signal. All 60 simulated posts rank before pagination. Remote results rank within each fetched page using available signals. Stable ties, source rotation and first-ID-wins appends preserve diversity and prior cards. Keyword ambiguity and shifting upstream pages limit precision. No history tracking or global ranking is implied.
 
-Dynamic Trending, persistence, browser checks and full assignment verification remain open.
+Persistence, browser checks and full assignment verification remain open.
 
 Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. The developer will run the clean production build separately.
 
@@ -123,7 +123,7 @@ Development-only NewsAPI Everything uses English relevance ordering. TMDB movie 
 
 Version 2 cursors bind the query fingerprint, type and positions. Concurrent results are interleaved and deduplicated. Partial pages preserve failed positions for manual retry and pause automatic loading. Search has an independent 128-entry, 60-second provider cache and 60-second unused client retention. Production news remains disabled. Public quota enforcement remains open.
 
-Outstanding work includes the external clean build, browser and provider verification, dynamic Trending, persistence, reordering, animation, Playwright, CI, deployment, attribution, the demo and full assignment review.
+Outstanding work includes the external clean build, browser and provider verification, persistence, reordering, animation, Playwright, CI, deployment, attribution, the demo and full assignment review.
 
 Phase 4C passed ESLint, TypeScript, all 178 tests across nine files (162 existing and 16 new), and Git whitespace checks. External requests were mocked. The developer will run the clean production build separately.
 
@@ -133,6 +133,10 @@ The existing Redux store adds a sorted entity adapter under `favorites`. Its ord
 
 Featured and standard news, movies and simulated social cards share a keyboard-operable pressed bookmark button across feed, search, Trending and Favorites. Saved samples remain labeled. Both navigation layouts show the total. Favorites filters independently by All, News, Movies or Social, announces matching counts and focuses the collection heading after removal. Separate empty states offer a return to the personalized feed or a filter reset.
 
-Phase 4E dynamic Trending, persistence, reordering, animations, browser and Playwright verification, CI, attribution, deployment, demo and final assignment review remain outstanding.
+Persistence, reordering, animations, browser and Playwright verification, CI, attribution, deployment, demo and final assignment review remain outstanding.
 
 Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and seven new) and Git whitespace checks. HTTP responses were mocked. The developer will run the clean production build separately.
+
+## Phase 4E dynamic Trending
+
+[Trending behavior and cache policy](../README.md#phase-4e-dynamic-trending) cover the section contract, source restrictions and ranking. Check `/trending` with news disabled and enabled in development. Verify the section counts, simulated engagement disclosure, keyboard bookmarks and saved states after navigation. Live weekly TMDB responses and responsive layouts still need browser verification.

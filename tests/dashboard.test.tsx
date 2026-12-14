@@ -6,6 +6,7 @@ import DashboardLayout from "@/app/(dashboard)/layout";
 import FavoritesPage from "@/app/(dashboard)/favorites/page";
 import FeedPage from "@/app/(dashboard)/page";
 import SettingsPage from "@/app/(dashboard)/settings/page";
+import { addFavorite } from "@/features/favorites/favorites-slice";
 import TrendingPage from "@/app/(dashboard)/trending/page";
 import { ContentCard } from "@/components/content/content-card";
 import { ContentImage } from "@/components/content/content-image";
@@ -35,6 +36,13 @@ function page(items: readonly unknown[], nextCursor: string | null = null, overr
     hasMore: !!nextCursor, nextCursor, ...overrides });
 }
 
+function trending(overrides = {}) {
+  const section = (type: string) => ({ status: "success", items: sampleTrending.filter(item => item.type === type) });
+  return Response.json({ status: Object.keys(overrides).length ? "partial" : "success", sections: {
+    newsapi: section("news"), tmdb: section("movie"), social: section("social"), ...overrides,
+  } });
+}
+
 function failed(disabled = false) {
   return Response.json({
     status: "error", error: "unavailable", hasMore: false, nextCursor: null,
@@ -59,6 +67,7 @@ beforeEach(() => {
     }
   });
   api.mockReset().mockImplementation(async request => {
+    if (new URL(request.url).pathname === "/api/trending") return trending();
     const type = new URL(request.url).searchParams.get("type");
     return page(sampleFeed.filter(item => type === "all" || item.type === type));
   });
@@ -104,10 +113,12 @@ it("renders the feed heading, landmarks, skip link and enabled search", () => {
   expect(main).toHaveAttribute("id", "main-content");
 });
 
-it("renders working route destinations and identifies the current page", () => {
+it("renders working route destinations and identifies the current page", async () => {
   usePathname.mockReturnValue("/trending");
   render(<StoreProvider><DashboardLayout><TrendingPage /></DashboardLayout></StoreProvider>);
-  expect(screen.getAllByText("Sample content")[0]).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("Loading Trending");
+  await screen.findByText(sampleTrending[0].title);
+  expect(screen.queryByText("Sample content")).toBeNull();
   const nav = within(screen.getByRole("navigation", { name: "Dashboard" }));
 
   for (const [label, href] of [
@@ -121,7 +132,9 @@ it("renders working route destinations and identifies the current page", () => {
   expect(nav.getByRole("link", { name: "Trending" })).toHaveAttribute("aria-current", "page");
   expect(nav.getByRole("link", { name: "For You" })).not.toHaveAttribute("aria-current");
   expect(screen.getByRole("heading", { level: 1, name: "Trending" })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Editor’s selection" })).toBeVisible();
+  for (const name of ["Recent headlines", "Trending movies this week", "High-engagement discussions"]) {
+    expect(screen.getByRole("region", { name })).toBeVisible();
+  }
   expect(screen.getAllByRole("article")).toHaveLength(sampleTrending.length);
   for (const item of sampleTrending) {
     if (item.imageUrl) {
@@ -925,9 +938,9 @@ it("shares keyboard bookmarks for featured and standard news, movies and posts a
 it("keeps Trending disclosures, filters locally and restores focus through both empty states", async () => {
   const user = userEvent.setup();
   const store = makeStore();
-  const view = render(<Provider store={store}><DashboardLayout><TrendingPage /></DashboardLayout></Provider>);
   const [news, movie, post] = sampleTrending;
-  for (const item of [news, movie, post]) await user.click(bookmark(item.title));
+  for (const item of [news, movie, post]) store.dispatch(addFavorite({ ...item, sample: true }));
+  const view = render(<Provider store={store}><DashboardLayout><FavoritesPage /></DashboardLayout></Provider>);
   stubMobileDialog();
   await user.click(screen.getByRole("button", { name: "Open navigation" }));
   expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Favorites 3 saved" })).toBeVisible();
@@ -967,4 +980,51 @@ it("returns from empty Favorites to the personalized feed even with an active se
   expect(store.getState().search).toBe("");
   expect(searchBox()).toHaveValue("");
   expect(api).not.toHaveBeenCalled();
+});
+
+it("shares Trending bookmarks across navigation without preference or search refetches", async () => {
+  const store = makeStore();
+  const user = userEvent.setup();
+  const view = render(<Provider store={store}><TrendingPage /></Provider>);
+  await screen.findByText(sampleTrending[0].title);
+  for (const item of sampleTrending.slice(0, 3)) await user.click(bookmark(item.title));
+  act(() => {
+    store.dispatch(toggleContentType("news"));
+    store.dispatch(toggleInterest("Technology and AI"));
+    store.dispatch(setPreferredNewsCategory("sports"));
+    store.dispatch(setTheme("light"));
+    store.dispatch(submitSearch("train"));
+  });
+  view.rerender(<Provider store={store}><FavoritesPage /></Provider>);
+  expect(screen.getAllByRole("article")).toHaveLength(3);
+  await user.click(bookmark(sampleTrending[0].title));
+  view.rerender(<Provider store={store}><TrendingPage /></Provider>);
+  expect(bookmark(sampleTrending[0].title)).toHaveAttribute("aria-pressed", "false");
+  expect(bookmark(sampleTrending[1].title)).toHaveAttribute("aria-pressed", "true");
+  expect(api).toHaveBeenCalledTimes(1);
+  expect(new URL(api.mock.calls[0][0].url).pathname).toBe("/api/trending");
+});
+
+it("keeps discussions during a retry and distinguishes disabled news from an empty movie list", async () => {
+  const newsapi = { status: "failed", error: "disabled", items: [] };
+  api.mockResolvedValueOnce(trending({ newsapi, tmdb: { status: "failed", error: "timeout", items: [] } }));
+  let resolve!: (value: Response) => void;
+  api.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+  render(<StoreProvider><TrendingPage /></StoreProvider>);
+  expect(await screen.findByText(/NewsAPI Developer/)).toBeVisible();
+  expect(screen.getAllByRole("button", { name: /Retry/ })).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: /Retry Trending movies/ }));
+  expect(screen.getByText(sampleTrending[2].title)).toBeVisible();
+  resolve(trending({ newsapi, tmdb: { status: "success", items: [] } }));
+  expect(await screen.findByText(/no suitable items/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull();
+});
+
+it("offers safe recovery after a complete Trending failure", async () => {
+  api.mockResolvedValueOnce(failed());
+  render(<StoreProvider><TrendingPage /></StoreProvider>);
+  expect(await screen.findByRole("alert")).toHaveTextContent("temporarily unavailable");
+  expect(screen.queryByText(/private upstream/)).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText(sampleTrending[0].title)).toBeVisible();
 });

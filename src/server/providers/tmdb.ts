@@ -19,6 +19,7 @@ const envelope = z.object({
 });
 const movie = z.object({
   id: z.int().positive(),
+  adult: z.boolean().optional().catch(undefined),
   title: z.string().trim().min(1),
   overview: z.string().nullish(),
   poster_path: z.string().regex(/^\/[\w-]+\.(jpg|jpeg|png|webp)$/i).optional().catch(undefined),
@@ -31,15 +32,28 @@ export async function getPopularMovies(params: z.input<typeof input> = {}): Prom
   const provider = "tmdb";
   const parsed = input.safeParse(params);
   if (!parsed.success) return { provider, ok: false, error: "invalid_input" };
+  return fetchMovies(parsed.data);
+}
+
+export function getWeeklyMovies() {
+  return fetchMovies({ weekly: true, page: 1 });
+}
+
+async function fetchMovies(options: z.output<typeof input> | { weekly: true; page: 1 }): Promise<ProviderResult<"tmdb">> {
+  const provider = "tmdb";
   const token = process.env.TMDB_READ_ACCESS_TOKEN?.trim();
   if (!token) return { provider, ok: false, error: "missing_configuration" };
 
-  const { page } = parsed.data;
-  const genres = "genres" in parsed.data ? parsed.data.genres : undefined;
-  const url = new URL("q" in parsed.data ? "search/movie" : genres ? "discover/movie" : "movie/popular", "https://api.themoviedb.org/3/");
+  const { page } = options;
+  const genres = "genres" in options ? options.genres : undefined;
+  const weekly = "weekly" in options;
+  const path = weekly ? "trending/movie/week"
+    : "q" in options ? "search/movie"
+    : genres ? "discover/movie" : "movie/popular";
+  const url = new URL(path, "https://api.themoviedb.org/3/");
   url.search = new URLSearchParams({ language: "en-US", page: String(page) }).toString();
-  if ("q" in parsed.data) {
-    url.searchParams.set("query", parsed.data.q);
+  if ("q" in options) {
+    url.searchParams.set("query", options.q);
     url.searchParams.set("include_adult", "false");
   } else if (genres) {
     url.searchParams.set("with_genres", genres.join("|"));
@@ -54,10 +68,13 @@ export async function getPopularMovies(params: z.input<typeof input> = {}): Prom
 
   const { results, total_pages: totalPages, total_results: totalResults } = response.data;
   const items = new Map<number, MovieRecommendation>();
+  let valid = false;
   for (const raw of results) {
     const record = movie.safeParse(raw);
     if (!record.success) continue;
+    valid = true;
     const m = record.data;
+    if (weekly && (m.adult === true || items.has(m.id))) continue;
     items.set(m.id, {
       type: "movie", id: `tmdb:${m.id}`, title: m.title, description: m.overview ?? "",
       source: "TMDB", tags: [], externalUrl: `https://www.themoviedb.org/movie/${m.id}`,
@@ -66,7 +83,7 @@ export async function getPopularMovies(params: z.input<typeof input> = {}): Prom
       rating: m.vote_count === 0 ? undefined : m.vote_average ?? undefined,
     });
   }
-  if (results.length && !items.size) return { provider, ok: false, error: "invalid_response" };
+  if (results.length && !valid) return { provider, ok: false, error: "invalid_response" };
   const nextPage = results.length > 0 && page < Math.min(totalPages, maxMoviePage) ? page + 1 : null;
   return { provider, ok: true, items: [...items.values()], pagination: { page, totalPages, totalResults, nextPage } };
 }

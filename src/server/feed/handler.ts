@@ -1,8 +1,9 @@
+import type { TrendingResponse } from "@/types/trending";
 import type { FeedResponse } from "@/types/feed";
 import { aggregateFeed } from "@/server/feed/aggregate";
 import type { FeedRequest, SearchRequest } from "./request";
 
-function json(body: FeedResponse, status: number) {
+export function json(body: FeedResponse | TrendingResponse, status: number) {
   return Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 

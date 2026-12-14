@@ -1,3 +1,4 @@
+import { cached, headlines, newsEnabled } from "./retrieval";
 import "server-only";
 import type { ContentItem } from "@/types/content";
 import type { FeedProvider, FeedResponse, ProviderStatus } from "@/types/feed";
@@ -12,7 +13,6 @@ import { genresFor } from "../providers/options";
 import { ranked } from "./relevance";
 
 const searchCache = createProviderCache(128, 60_000);
-const cached = createProviderCache();
 
 function interleave(groups: ContentItem[][]) {
   const items = new Map<string, ContentItem>();
@@ -30,7 +30,7 @@ export async function aggregateFeed(request: FeedRequest | SearchRequest): Promi
   const selected = request.v === 1 ? request.interests?.split(",") : undefined;
   const interests = topicIds.filter(id => selected?.includes(id));
   const genres = genresFor(interests);
-  const enabled = process.env.NODE_ENV === "development" && process.env.FEED_NEWS_SOURCE === "newsapi";
+  const enabled = newsEnabled();
   const next = { ...request };
   const providers: Record<FeedProvider, ProviderStatus> = {
     newsapi: { status: "excluded" },
@@ -79,10 +79,7 @@ export async function aggregateFeed(request: FeedRequest | SearchRequest): Promi
     )),
     run("social", "social", page => getSocialPosts({ q: request.q, page })),
   ]) : await Promise.all([
-    run("newsapi", "news", page => cached(
-      `newsapi:v2:top-headlines:en:${request.category}:${page}:${newsPageSize}`,
-      () => getHeadlines({ category: request.category, page, pageSize: newsPageSize }),
-    )),
+    run("newsapi", "news", page => headlines(request.category, page)),
     run("tmdb", "movie", page => cached(
       `tmdb:v3:${genres.length ? "discover:" + genres.join("|") : "popular"}:en-US:${page}`,
       () => getPopularMovies(genres.length ? { page, genres } : { page }),

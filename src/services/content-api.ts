@@ -1,3 +1,4 @@
+import type { TrendingData } from "@/types/trending";
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import type { FeedArgs } from "@/features/feed/preferences";
 import type { FeedResponse } from "@/types/feed";
@@ -16,6 +17,10 @@ export const contentApi = createApi({
   reducerPath: "pulseFeedApi",
   baseQuery: fetchBaseQuery({ baseUrl: "/api" }),
   endpoints: (build) => ({
+    getTrending: build.query<TrendingData, void>({
+      keepUnusedDataFor: 120,
+      query: () => "trending",
+    }),
     search: build.infiniteQuery<FeedPage, SearchArgs, string | null>({
       keepUnusedDataFor: 60,
       infiniteQueryOptions: pagination,
