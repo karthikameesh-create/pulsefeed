@@ -1,4 +1,5 @@
 import "server-only";
+import { newsEnabled } from "./news-policy";
 import { searchTerm, newsCategory, resultWindow } from "./options";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -56,7 +57,7 @@ export async function getHeadlines(params: z.input<typeof input> = {}): Promise<
   const parsed = input.safeParse(params);
   if (!parsed.success) return { provider, ok: false, error: "invalid_input" };
   const search = "q" in parsed.data;
-  if (search && (process.env.NODE_ENV !== "development" || process.env.FEED_NEWS_SOURCE !== "newsapi")) {
+  if (!newsEnabled()) {
     return { provider, ok: false, error: "disabled" };
   }
   const key = process.env.NEWS_API_KEY?.trim();

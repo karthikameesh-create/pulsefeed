@@ -2,6 +2,14 @@
 
 This tracker reflects the available assignment summary. Cross-check it against the original PGAGI Consultancy Pvt. Ltd. assignment before final submission.
 
+## Phase 4F.2 status
+
+The Phase 4F.1 baseline passed 196 tests and a clean external production build. Live NewsAPI and TMDB Bearer integration checks predate this correction pass. Phase 4F.2 passed ESLint, TypeScript and 213 tests across 11 files with mocked HTTP. Earlier phase counts below are historical. The sandbox denied Turbopack permission to bind a port during CSS processing. A clean build of these changes remains pending in WSL.
+
+Favorites save session snapshots across routes. Browser persistence, React DnD, Framer Motion, Playwright E2E, GitHub Actions CI and real-browser accessibility verification remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
+
+The [source layout](../README.md#architecture) separates dashboard and API routes in `src/app`, session features in `src/features`, RTK Query endpoints in `src/services` and provider policies, ranking and aggregation in `src/server`.
+
 **Pending** means implementation has yet to begin. **In Progress** means part of the requirement exists or verification is outstanding. **Verified** means implementation and validation support the listed requirement.
 
 | # | Requirement | Status | Evidence or remaining work |
@@ -9,7 +17,7 @@ This tracker reflects the available assignment summary. Cross-check it against t
 | 1 | Next.js, React, TypeScript and Tailwind CSS | Verified | Phase 1 production build verified the foundation. Phase 2 lint and type checking passed with the new App Router dashboard. |
 | 2 | Redux Toolkit and RTK Query | Verified | Type checking and tests cover isolated stores and base API registration. |
 | 3 | NewsAPI integration | In Progress | Server headlines provider tested with mocks. Feed route implemented. Dashboard connected. Developer verified ten live headlines through the route. |
-| 4 | TMDB integration | In Progress | Popular and genre discovery requests tested with mocks. Feed route implemented. Dashboard connected. Live bearer verification remains blocked. |
+| 4 | TMDB integration | In Progress | Popular and genre discovery requests tested with mocks. Feed route implemented. Dashboard connected. Live Bearer verification passed before Phase 4F.2. Attribution remains open. |
 | 5 | Mock social media API | In Progress | Deterministic simulated provider implemented separately from fixtures. Available via the feed route. |
 | 6 | Personalized unified content feed | In Progress | Preference-aware retrieval and deterministic ranking implemented. Browser verification remains. |
 | 7 | Responsive sidebar and header | In Progress | Shared shell, active links, skip link, and native modal navigation are implemented. Each route has a distinct document title for route announcements. jsdom tests cover drawer dismissal and focus transfer to the active desktop link at the breakpoint. Browser viewport and native keyboard checks remain. |
@@ -28,7 +36,7 @@ This tracker reflects the available assignment summary. Cross-check it against t
 | 20 | Playwright E2E testing | Pending | Configure and run browser flows. |
 | 21 | GitHub Actions CI | Pending | Configure continuous integration. |
 | 22 | Vercel deployment | Pending | Deploy and verify the dashboard. |
-| 23 | Professional README and documentation | Verified | The README covers setup, routes, phase scope, and manual browser checks. This tracker covers all 27 summary items. |
+| 23 | Professional README and documentation | In Progress | Final review remains. The README covers setup, routes, phase scope, and manual browser checks. This tracker covers all 27 summary items. |
 | 24 | Demo video | Pending | Record the completed assignment. |
 | 25 | Optional authentication | Pending | Optional follow-up. |
 | 26 | Optional periodic feed updates | Pending | Optional follow-up. |
@@ -38,7 +46,7 @@ This tracker reflects the available assignment summary. Cross-check it against t
 
 [Server provider details](../README.md#phase-3a-server-providers) cover the shared result contract, Zod validation, HTTP handling and provider pagination. Tests mock fetch and credentials for normalization, limits, malformed responses, timeouts and upstream errors. Simulated social pages require no external service.
 
-Manual checks succeeded for NewsAPI and TMDB v3 API-key authentication. Live provider verification remains open, including TMDB bearer authentication on the alternative network due to DNS failures on the original network. Missing `TMDB_READ_ACCESS_TOKEN` or `NEWS_API_KEY` affects only the corresponding provider. Keep both in server-only environment variables. NewsAPI Developer access is development-only. Resolve public deployment separately and complete TMDB attribution and approved logo requirements before release.
+Manual checks succeeded for NewsAPI and TMDB v3 API-key authentication. Later checks verified live TMDB Bearer authentication before Phase 4F.2. Missing `TMDB_READ_ACCESS_TOKEN` or `NEWS_API_KEY` affects only the corresponding provider. Keep both in server-only environment variables. NewsAPI Developer access is development-only. Resolve public deployment separately and complete TMDB attribution and approved logo requirements before release.
 
 
 ## Phase 3B evidence
@@ -54,22 +62,22 @@ An exhausted social request can return HTTP 200 with the following body.
 A mixed request can return HTTP 200 with partial failure even if the successful page is empty.
 
 ```json
-{"status":"partial","newsMode":"disabled","providers":{"newsapi":{"status":"failed","error":"disabled"},"tmdb":{"status":"success"},"social":{"status":"exhausted"}},"items":[],"hasMore":true,"nextCursor":"eyJ2IjoxLCJ0eXBlIjoiYWxsIiwiY2F0ZWdvcnkiOiJ0ZWNobm9sb2d5IiwibmV3c2FwaSI6MSwidG1kYiI6bnVsbCwic29jaWFsIjpudWxsfQ"}
+{"status":"partial","newsMode":"disabled","providers":{"newsapi":{"status":"failed","error":"disabled"},"tmdb":{"status":"success"},"social":{"status":"exhausted"}},"items":[],"hasMore":false,"nextCursor":null}
 ```
 
-Reuse the same filters with the validated, unsigned base64url cursor. Only successful pages advance. A client continuation retries failed pages. Total active failure returns 503 without continuation. Successful remote pages share 128 FIFO slots with five-minute news and fifteen-minute movie TTLs. Process-local coalescing and caching cannot guarantee quota compliance or sharing across cold starts, instances or regions.
+Reuse the same filters with the validated, unsigned base64url cursor. Only successful pages advance. Manual continuation retries temporarily failed pages. Disabled news alone cannot extend feed or search pagination. With news disabled and only Social also selected, page ten is terminal. Total active failure returns 503 without continuation. Successful remote pages share 128 FIFO slots with five-minute news and fifteen-minute movie TTLs. Process-local coalescing and caching cannot guarantee quota compliance or sharing across cold starts, instances or regions.
 
-News defaults to disabled. Only local development with `FEED_NEWS_SOURCE=newsapi npm run dev` and a server key enables the feed’s NewsAPI requests. Production stays disabled pending deployment rights. No synthetic substitution occurs.
+News defaults to disabled. Only local development with `FEED_NEWS_SOURCE=newsapi npm run dev` and a server key enables the feed’s NewsAPI requests. Feed, search, Trending and direct headline and search retrieval share the development-only policy. Disabled calls skip credential lookup and HTTP, including in production with the flag set. No synthetic substitution occurs.
 
 Vitest passed 109 tests in seven files (70 prior and 39 new). Remote verification used mocks. The developer verified the clean Phase 3B build.
 
 ## Phase 3C evidence
 
 - For You uses the existing RTK Query infinite endpoint cache keyed by type, effective category and canonical source and interest selections. Inactive pages expire after 120 seconds. No polling or focus refetch runs. News and movies use provider results, social posts are simulated.
-- The first request omits the cursor. Further pages require hasMore and an unused opaque nextCursor. The first occurrence per ID wins in page order. A fresh scroll and button intersection allow one automatic request after a successful page adds unique items. Pending, partial, failed, empty and duplicate-only pages block automatic requests. Manual continuation and same-page retry preserve prior cards. Partial warnings name unavailable sources. Disabled-only failures have no retry.
+- The first request omits the cursor. Further pages require hasMore and an unused opaque nextCursor. The first occurrence per ID wins in page order. A fresh scroll and button intersection allow one automatic request after new unique items arrive, including partial pages affected only by disabled news. Pending requests, temporary failures, continuation errors, empty pages and duplicate-only pages block automatic requests. Manual continuation and same-page retry preserve prior cards. Partial warnings name unavailable sources. Disabled-only failures have no retry.
 - News uses local artwork only. Next accepts HTTPS TMDB posters under `image.tmdb.org/t/p/w500/` with one filename, no query and no redirects. The component validates raster filenames and falls back locally on rejection or failure.
 - Lint, type checking and 121 tests in seven files passed. Twelve new dashboard cases use isolated stores or image renders. Remote HTTP is mocked.
-- Run `FEED_NEWS_SOURCE=newsapi npm run dev` locally with the server key. Deployment rights, TMDB attribution and network-blocked bearer verification remain open.
+- Run `FEED_NEWS_SOURCE=newsapi npm run dev` locally with the server key. Deployment rights and TMDB attribution remain open.
 
 ## Phase 3D.2 corrections
 
@@ -79,7 +87,7 @@ Featured and standard news omit the artwork frame unless an approved illustratio
 
 The developer verified live NewsAPI integration (ten articles through the route) and reported browser checks. Social pagination and partial-failure behavior were verified. The pre-correction baseline passed lint, type checking, 121 tests across seven files and a clean production build with dynamic `/api/feed` and static dashboard routes.
 
-Phase 3D.2 passed 128 tests across seven files with mocked HTTP. A fresh external production build and browser checks of the revised layouts remain pending. Live TMDB bearer authentication remains network-blocked. TMDB attribution and an approved logo, public endpoint quota protection and the full original assignment cross-check remain open. Preview routes do not complete Phase 4–8 functionality.
+Phase 3D.2 passed 128 tests across seven files with mocked HTTP. At that milestone, browser checks and a fresh build were pending and network access blocked TMDB Bearer verification. TMDB attribution and an approved logo, public endpoint quota protection and the full original assignment cross-check remain open. Preview routes do not complete Phase 4–8 functionality.
 
 Successful page caching and request coalescing reduce ordinary upstream traffic. Each serverless instance has its own cache. Failures are uncached, so repeated failures can generate additional requests. There is no global provider quota enforcement. Evaluate deployment-level rate protection for the public feed endpoint before release.
 
@@ -113,19 +121,19 @@ Selected social category (+50), matching tags (+30) and whole-word or phrase mat
 
 Persistence, browser checks and full assignment verification remain open.
 
-Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. The developer will run the clean production build separately.
+Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. Build verification was tracked separately at this milestone.
 
 ## Phase 4C search
 
-[Search behavior and request details](../README.md#phase-4c-cross-category-search) cover the shared dashboard header, session query and existing RTK Query infinite API. After 400 ms or Enter, `GET /api/search` takes a normalized 2–100 character `q`, optional `type=all|news|movie|social` and optional `cursor`. Search bypasses recommendation preferences. Clear restores the compatible feed and its filter.
+[Search behavior and request details](../README.md#phase-4c-cross-category-search) cover the shared dashboard header, session query and existing RTK Query infinite API. After 400 ms or Enter, `GET /api/search` takes a normalized 2–100 character `q`, optional `type=all|news|movie|social` and optional `cursor`. Search bypasses recommendation preferences. Clear restores the compatible feed and its filter. Route changes cancel pending edits and restore the submitted query or an empty field. Intentional searches submit before navigating to For You.
 
-Development-only NewsAPI Everything uses English relevance ordering. TMDB movie search excludes adult titles. Social requires all words across title, author, category, tags and description, favoring title phrases before individual title, metadata and description matches. Stable ties retain dataset order across six-post pages.
+Development-only NewsAPI Everything uses English relevance ordering. TMDB popular, discovery, search and weekly results exclude explicit `adult: true` records while accepting false or missing flags. Valid filtered pages preserve native totals and continuation. Wholly malformed pages still fail. Social requires all words across title, author, category, tags and description, favoring title phrases before individual title, metadata and description matches. Stable ties retain dataset order across six-post pages.
 
-Version 2 cursors bind the query fingerprint, type and positions. Concurrent results are interleaved and deduplicated. Partial pages preserve failed positions for manual retry and pause automatic loading. Search has an independent 128-entry, 60-second provider cache and 60-second unused client retention. Production news remains disabled. Public quota enforcement remains open.
+Version 2 cursors bind the query fingerprint, type and positions. Concurrent results are interleaved and deduplicated. Temporary failures preserve positions for manual retry and pause automatic loading. Only terminal success with no visible cards shows a genuine empty state in feed or search. Partial pages retain source disclosures and any usable continuation. Search has an independent 128-entry, 60-second provider cache and 60-second unused client retention. Production news remains disabled. Public quota enforcement remains open.
 
-Outstanding work includes the external clean build, browser and provider verification, persistence, reordering, animation, Playwright, CI, deployment, attribution, the demo and full assignment review.
+At this milestone, outstanding work included the external clean build, browser and provider verification, persistence, reordering, animation, Playwright, CI, deployment, attribution, the demo and full assignment review.
 
-Phase 4C passed ESLint, TypeScript, all 178 tests across nine files (162 existing and 16 new), and Git whitespace checks. External requests were mocked. The developer will run the clean production build separately.
+Phase 4C passed ESLint, TypeScript, all 178 tests across nine files (162 existing and 16 new), and Git whitespace checks. External requests were mocked. Build verification was tracked separately at this milestone.
 
 ## Phase 4D session bookmarks
 
@@ -135,7 +143,7 @@ Featured and standard news, movies and simulated social cards share a keyboard-o
 
 Persistence, reordering, animations, browser and Playwright verification, CI, attribution, deployment, demo and final assignment review remain outstanding.
 
-Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and seven new) and Git whitespace checks. HTTP responses were mocked. The developer will run the clean production build separately.
+Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and seven new) and Git whitespace checks. HTTP responses were mocked. Build verification was tracked separately at this milestone.
 
 ## Phase 4E dynamic Trending
 

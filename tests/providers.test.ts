@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getHeadlines } from "@/server/providers/news";
-import { getPopularMovies } from "@/server/providers/tmdb";
+import { getPopularMovies, getWeeklyMovies } from "@/server/providers/tmdb";
 import { relevance } from "@/server/feed/relevance";
 import { getSocialPosts } from "@/server/providers/social";
 
 const fetchMock = vi.fn<typeof fetch>();
 const secret = "mock-private-token";
 beforeEach(() => {
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("FEED_NEWS_SOURCE", "newsapi");
   vi.stubEnv("NEWS_API_KEY", secret);
   vi.stubEnv("TMDB_READ_ACCESS_TOKEN", "  synthetic.payload.signature  ");
   vi.stubGlobal("fetch", fetchMock);
@@ -104,6 +106,19 @@ describe("request deadlines", () => {
 });
 
 const headline = { title: "New library", url: "https://example.org/story?item=2" };
+it.each([
+  ["development", undefined],
+  ["production", "newsapi"],
+] as const)("blocks both NewsAPI endpoints in %s without licensed access", async (mode, flag) => {
+  vi.stubEnv("NODE_ENV", mode);
+  vi.stubEnv("FEED_NEWS_SOURCE", flag);
+  vi.stubEnv("NEWS_API_KEY", undefined);
+  for (const params of [undefined, { q: "orbit" }]) {
+    expect(await getHeadlines(params)).toEqual({ provider: "newsapi", ok: false, error: "disabled" });
+  }
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 describe("headlines", () => {
   it.each([
     [426, "maximumResultsReached", "invalid_input"],
@@ -205,6 +220,25 @@ describe("headlines", () => {
 describe("popular movies", () => {
   const movie = { id: 42, title: "Orbit" };
   const page = { page: 1, total_pages: 1001, total_results: 20001 };
+  it.each([
+    ["popular", () => getPopularMovies()],
+    ["discovery", () => getPopularMovies({ genres: [99] })],
+    ["search", () => getPopularMovies({ q: "orbit" })],
+    ["weekly", getWeeklyMovies],
+  ] as const)("filters explicit adult records in %s while retaining order and missing flags", async (_, load) => {
+    reply({ ...page, results: [movie, { ...movie, id: 43, adult: true }, { ...movie, id: 44, adult: false }] });
+    expect(await load()).toMatchObject({ ok: true, items: [{ id: "tmdb:42" }, { id: "tmdb:44" }] });
+  });
+
+  it("retains native totals and continuation for a valid adult-only search page", async () => {
+    reply({ ...page, results: [{ ...movie, adult: true }] });
+    expect(await getPopularMovies({ q: "orbit" })).toMatchObject({
+      ok: true, items: [], pagination: { page: 1, totalPages: 1001, totalResults: 20001, nextPage: 2 },
+    });
+    reply({ ...page, results: [{ adult: true }] });
+    expect(await getPopularMovies({ q: "orbit" })).toMatchObject({ ok: false, error: "invalid_response" });
+  });
+
   it("rejects a whitespace-only token without falling back to an API key", async () => {
     vi.stubEnv("TMDB_READ_ACCESS_TOKEN", "  \t ");
     vi.stubEnv("TMDB_API_KEY", "synthetic-legacy-key");

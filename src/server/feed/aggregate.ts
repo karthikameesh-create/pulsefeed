@@ -1,4 +1,5 @@
-import { cached, headlines, newsEnabled } from "./retrieval";
+import { cached, headlines } from "./retrieval";
+import { newsEnabled } from "../providers/news-policy";
 import "server-only";
 import type { ContentItem } from "@/types/content";
 import type { FeedProvider, FeedResponse, ProviderStatus } from "@/types/feed";
@@ -93,7 +94,7 @@ export async function aggregateFeed(request: FeedRequest | SearchRequest): Promi
     return { status: "error", error: "unavailable", newsMode, providers, hasMore: false, nextCursor: null };
   }
   // A disabled provider alone cannot make progress.
-  const continuation = next.tmdb || next.social || (next.newsapi && (enabled || request.v === 1));
+  const continuation = next.tmdb || next.social || (enabled && next.newsapi);
   return {
     status: failed ? "partial" : "success", newsMode, providers, items: interleave(groups),
     ...(continuation

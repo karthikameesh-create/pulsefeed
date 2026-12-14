@@ -19,11 +19,17 @@ export function DashboardHeader() {
   const timer = useRef<number | undefined>(undefined);
   const pathname = usePathname();
   const router = useRouter();
+  const [previousPath, setPreviousPath] = useState(pathname);
 
   useEffect(() => () => window.clearTimeout(timer.current), [pathname]);
 
-  // The Favorites return link can clear a submitted search while the header stays mounted.
-  if (previousQuery !== query) {
+  // Navigation discards drafts. A search-triggered push already submitted its query.
+  if (pathname !== previousPath) {
+    setPreviousPath(pathname);
+    setPreviousQuery(query);
+    setRaw(query);
+  } else if (previousQuery !== query) {
+    // The Favorites return link can clear a search without remounting the header.
     setPreviousQuery(query);
     if (!query && normalizeQuery(raw) === previousQuery) setRaw("");
   }

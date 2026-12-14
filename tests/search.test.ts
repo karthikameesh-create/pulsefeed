@@ -155,3 +155,17 @@ it("bounds distinct pending loads without dropping requests for the same key", a
   await cache("b", load);
   expect(load).toHaveBeenCalledTimes(2);
 });
+
+it("continues past an adult-only movie page with disabled news and stops after eligible results", async () => {
+  vi.stubEnv("FEED_NEWS_SOURCE", undefined);
+  const q = "unmatchedfilmxyz";
+  remote.mockResolvedValueOnce(Response.json({ ...movies, total_pages: 2, total_results: 2,
+    results: [{ ...movies.results[0], adult: true }] }))
+    .mockResolvedValueOnce(Response.json({ ...movies, page: 2, total_pages: 2, total_results: 2 }));
+  const first = await request({ q });
+  expect(first).toMatchObject({ status: "partial", items: [], hasMore: true });
+  expect(await request({ q, cursor: first.nextCursor })).toMatchObject({
+    status: "partial", items: [{ id: "tmdb:7" }], hasMore: false, nextCursor: null,
+  });
+  expect(remote).toHaveBeenCalledTimes(2);
+});

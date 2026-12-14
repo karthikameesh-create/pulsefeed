@@ -3,7 +3,8 @@ import type { ContentItem, SocialMediaPost } from "@/types/content";
 import type { TrendingResponse, TrendingSection } from "@/types/trending";
 import { posts } from "../providers/social-posts";
 import { getWeeklyMovies } from "../providers/tmdb";
-import { cached, headlines, newsEnabled } from "./retrieval";
+import { cached, headlines } from "./retrieval";
+import { newsEnabled } from "../providers/news-policy";
 
 export function engagementScore({ engagement }: SocialMediaPost) {
   return (engagement?.likes ?? 0) + 2 * (engagement?.comments ?? 0) + 3 * (engagement?.shares ?? 0);

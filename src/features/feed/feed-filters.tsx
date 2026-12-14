@@ -79,7 +79,7 @@ export function FeedFilters() {
   const message = sources?.message || (q ? "Search is temporarily unavailable." : "The feed is temporarily unavailable.");
   const recover = !error && last?.status === "partial" && sources?.retryable;
   const more = useRef<HTMLButtonElement>(null);
-  const automatic = hasNextPage && added && last?.status === "success" && !isFetching && !error;
+  const automatic = hasNextPage && added && (last?.status === "success" || sources?.disabledOnly) && !isFetching && !error;
 
   useEffect(() => {
     const button = more.current;
@@ -153,13 +153,12 @@ export function FeedFilters() {
                 })}
               </ul>
             </section>
-          ) : q ? (
-            last.status === "success" && !error && !hasNextPage
-              ? <EmptyState title="No results found" description="Try another search or content type." />
-              : null
-          ) : (
-            <EmptyState title="No items in this filter" description="Choose another content type or check back later." />
-          )}
+          ) : last.status === "success" && !error && !hasNextPage ? (
+            <EmptyState
+              title={q ? "No results found" : "No items in this filter"}
+              description={q ? "Try another search or content type." : "Choose another content type or check back later."}
+            />
+          ) : null}
           {hasNextPage && !(error && sources?.disabledOnly) && (
             <div className="mt-5 text-center">
               <button ref={more} className="action-link" type="button" disabled={isFetching}

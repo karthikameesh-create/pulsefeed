@@ -54,6 +54,9 @@ it("shares concurrent general headlines with Feed and isolates weekly movies fro
   expect((await broad.json()).items[0].title).toBe("0");
   expect(sections.tmdb.items.map((i: { id: string }) => i.id)).toEqual([9, 1, 3, 5, 4, 6].map(id => "tmdb:" + id));
   expect(sections.tmdb.items[0]).toMatchObject({ rating: 1, releaseYear: 2024, imageUrl: "https://image.tmdb.org/t/p/w500/poster.jpg" });
+  expect(sections.social.items.map((item: { id: string }) => item.id)).toEqual([
+    "social:offer", "social:portfolio", "social:citations", "social:diff", "social:changes", "social:notes",
+  ]);
   expect(sections.social.items).toEqual([...posts].sort((a, b) => engagementScore(b) - engagementScore(a)).slice(0, 6));
   await GET(request());
   expect(upstream).toHaveBeenCalledTimes(3);

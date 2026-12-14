@@ -262,3 +262,36 @@ it("round-trips long preference selections within the original cursor bound", as
   await request(query + "&cursor=" + body.nextCursor);
   expect(movies).toHaveBeenLastCalledWith({ page: 2, genres: [99, 878] });
 });
+
+it("ends News and Social after ten social pages when news is disabled", async () => {
+  vi.stubEnv("FEED_NEWS_SOURCE", undefined);
+  const local = await vi.importActual<typeof import("@/server/providers/social")>("@/server/providers/social");
+  social.mockImplementation(local.getSocialPosts);
+  const filters = "sources=news,social";
+  let query = filters;
+  const ids = new Set<string>();
+  for (let page = 1; page <= 10; page++) {
+    const body = await request(query);
+    if (body.status !== "partial") throw Error("Expected disabled news disclosure");
+    expect(body.providers.newsapi).toEqual({ status: "failed", error: "disabled" });
+    body.items.forEach(item => ids.add(item.id));
+    expect(body.hasMore).toBe(page < 10);
+    if (page === 10) expect(body.nextCursor).toBeNull();
+    query = filters + "&cursor=" + body.nextCursor;
+  }
+  expect(ids.size).toBe(60);
+  expect(news).not.toHaveBeenCalled();
+  expect(movies).not.toHaveBeenCalled();
+});
+
+it("continues only through eligible movie pages with disabled news", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  const first = await request("sources=news,movie");
+  if (first.status !== "partial" || !first.hasMore) throw Error("Expected movie continuation");
+  movies.mockResolvedValueOnce({ ...popular, pagination: { ...popular.pagination, page: 2, nextPage: null } });
+  expect(await request("sources=news,movie&cursor=" + first.nextCursor)).toMatchObject({
+    status: "partial", hasMore: false, nextCursor: null, providers: { newsapi: { error: "disabled" } },
+  });
+  expect(movies).toHaveBeenLastCalledWith({ page: 2 });
+  expect(news).not.toHaveBeenCalled();
+});

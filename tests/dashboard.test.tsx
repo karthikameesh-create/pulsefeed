@@ -811,6 +811,7 @@ it("submits once with Enter from Settings and carries the effective query to the
   view.rerender(<Provider store={store}><DashboardLayout><FeedPage /></DashboardLayout></Provider>);
   await screen.findByText("15 results loaded");
   expect(screen.getByText("Results for “film”")).toBeVisible();
+  expect(searchBox()).toHaveValue("film");
   expect(push).toHaveBeenCalledTimes(1);
   expect(api).toHaveBeenCalledTimes(1);
   expect(new URL(api.mock.calls[0][0].url).pathname).toBe("/api/search");
@@ -1027,4 +1028,95 @@ it("offers safe recovery after a complete Trending failure", async () => {
   expect(screen.queryByText(/private upstream/)).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText(sampleTrending[0].title)).toBeVisible();
+});
+
+it.each(["technology", ""])("discards a pending edit on navigation and restores '%s' on return", async query => {
+  const store = makeStore();
+  store.dispatch(submitSearch(query));
+  const view = dashboard(store);
+  await screen.findByText(query ? "15 results loaded" : "15 items");
+  vi.useFakeTimers();
+  try {
+    fireEvent.change(searchBox(), { target: { value: "movies" } });
+    usePathname.mockReturnValue("/favorites");
+    view.rerender(<Provider store={store}><DashboardLayout><FavoritesPage /></DashboardLayout></Provider>);
+    expect(searchBox()).toHaveValue(query);
+    act(() => vi.advanceTimersByTime(500));
+    expect(store.getState().search).toBe(query);
+    usePathname.mockReturnValue("/");
+    view.rerender(<Provider store={store}><DashboardLayout><FeedPage /></DashboardLayout></Provider>);
+    expect(searchBox()).toHaveValue(query);
+    expect(screen.getByText(query ? "Results for “technology”" : "Your daily pulse.")).toBeVisible();
+    expect(api).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+const disabledNews = {
+  status: "partial", newsMode: "disabled",
+  providers: { ...providers, newsapi: { status: "failed", error: "disabled" } },
+};
+
+it.each(["feed", "search"])("allows guarded %s scrolling when only news is disabled", async mode => {
+  const observers = paginationObservers();
+  const store = makeStore();
+  if (mode === "search") store.dispatch(submitSearch("film"));
+  api.mockResolvedValueOnce(page([social], "next", disabledNews))
+    .mockResolvedValueOnce(page([second], null, disabledNews));
+  dashboard(store);
+  await screen.findByText(social.title);
+  expect(loadMore()).toBeEnabled();
+  act(() => observers[0].intersect());
+  expect(api).toHaveBeenCalledOnce();
+  fireEvent.scroll(window);
+  act(() => observers[0].intersect());
+  await screen.findByText(second.title);
+  expect(screen.getByRole("alert")).toHaveTextContent("News is unavailable");
+  expect(api).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText("Load more")).toBeNull();
+});
+
+it("requires manual recovery for empty partial feed pages before showing a genuine empty state", async () => {
+  const observers = paginationObservers();
+  api.mockResolvedValueOnce(page([], "retry", partial)).mockResolvedValueOnce(page([]));
+  renderFeed();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Temporarily unavailable");
+  expect(screen.queryByText("No items in this filter")).toBeNull();
+  expect(observers).toHaveLength(0);
+  fireEvent.click(screen.getByText(retryMore));
+  await screen.findByText("No items in this filter");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("discloses disabled news without a retry or a false empty feed", async () => {
+  api.mockResolvedValueOnce(page([], null, disabledNews));
+  renderFeed();
+  expect(await screen.findByRole("alert")).toHaveTextContent("News is unavailable");
+  expect(screen.queryByText("No items in this filter")).toBeNull();
+  expect(screen.queryByRole("button", { name: /retry|try again|load more/i })).toBeNull();
+});
+
+it("keeps an active search continuation isolated through theme changes and clearing search", async () => {
+  const store = makeStore();
+  let finish!: (response: Response) => void;
+  api.mockResolvedValueOnce(page([first])).mockResolvedValueOnce(page([social], "next"))
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  dashboard(store);
+  await screen.findByText(first.title);
+  submit("train");
+  await screen.findByText(social.title);
+  fireEvent.click(loadMore());
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(3));
+  act(() => { store.dispatch(setTheme("light")); });
+  expect(screen.getByText(social.title)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Loading more…" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(screen.getByText(first.title)).toBeVisible();
+  finish(page([second]));
+  const select = contentApi.endpoints.search.select({ q: "train", type: "all" });
+  await waitFor(() => expect(select(store.getState()).data?.pages).toHaveLength(2));
+  expect(screen.queryByText(second.title)).toBeNull();
+  expect(screen.getByText(first.title)).toBeVisible();
+  expect(api).toHaveBeenCalledTimes(3);
 });

@@ -74,7 +74,7 @@ async function fetchMovies(options: z.output<typeof input> | { weekly: true; pag
     if (!record.success) continue;
     valid = true;
     const m = record.data;
-    if (weekly && (m.adult === true || items.has(m.id))) continue;
+    if (m.adult === true || (weekly && items.has(m.id))) continue;
     items.set(m.id, {
       type: "movie", id: `tmdb:${m.id}`, title: m.title, description: m.overview ?? "",
       source: "TMDB", tags: [], externalUrl: `https://www.themoviedb.org/movie/${m.id}`,

@@ -4,6 +4,12 @@ PulseFeed is a personalized content intelligence dashboard in development. Its g
 
 Built by Ameesh Karthik for the Software Development Engineer internship assignment at PGAGI Consultancy Pvt. Ltd.
 
+## Phase 4F.2 status
+
+The Phase 4F.1 baseline passed 196 tests and a clean external production build. Live NewsAPI and TMDB Bearer integration checks predate this correction pass. Phase 4F.2 passed ESLint, TypeScript and 213 tests across 11 files with mocked HTTP. Earlier phase counts below are historical. The sandbox denied Turbopack permission to bind a port during CSS processing. A clean build of these changes remains pending in WSL.
+
+Favorites save session snapshots across routes. Browser persistence, React DnD, Framer Motion, Playwright E2E, GitHub Actions CI and real-browser accessibility verification remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
+
 ## Stack
 
 Next.js 16 App Router with Turbopack, Cache Components, and Partial Prefetching. React 19, strict TypeScript 5, Tailwind CSS 4, and Geist power the UI. Redux Toolkit, React Redux, and RTK Query provide the state and data foundations. ESLint, Vitest, React Testing Library, and jsdom support local validation.
@@ -21,7 +27,7 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000) to explore the dashboard.
 
-The social feed and automated tests require no API credentials. For local provider calls, set `NEWS_API_KEY` and `TMDB_READ_ACCESS_TOKEN` in Git-ignored `.env.local` using the names in `.env.example`. Keep both server-only, without a `NEXT_PUBLIC_` prefix. Each provider checks its own credential at call time and returns `missing_configuration` if absent. Other providers remain available. A key alone leaves feed news disabled. Set `FEED_NEWS_SOURCE=newsapi` for local development and restart the dev server. Production feed requests keep NewsAPI disabled.
+The social feed and automated tests require no API credentials. For local provider calls, set `NEWS_API_KEY` and `TMDB_READ_ACCESS_TOKEN` in Git-ignored `.env.local` using the names in `.env.example`. Keep both server-only, without a `NEXT_PUBLIC_` prefix. Each enabled remote provider checks its own credential at call time and returns `missing_configuration` if absent. Other providers remain available. A key alone leaves feed news disabled. Set `FEED_NEWS_SOURCE=newsapi` for local development and restart the dev server. Production feed requests keep NewsAPI disabled.
 
 ## Commands
 
@@ -39,15 +45,15 @@ The social feed and automated tests require no API credentials. For local provid
 
 | Path | Responsibility |
 | --- | --- |
-| `src/app` | Root layout, shared dashboard route group, metadata, and global design tokens |
+| `src/app` | Dashboard routes, layouts, API handlers, metadata, local fonts and global styles |
 | `src/components` | Dashboard navigation, page layout, content cards, and reusable UI states |
-| `src/features` | Feed fixtures, local filter state, and Redux preferences and Settings controls |
+| `src/features` | Personalized feed, search, session Favorites, Trending, preferences, Settings and test fixtures |
 | `public/art` | Original SVG story illustrations and movie posters |
 | `src/store` | Store factory, client provider, and typed hooks |
-| `src/services` | Internal RTK Query API definition |
-| `src/server` | Server-only providers, feed aggregation, cursor validation and provider cache |
+| `src/services` | RTK Query infinite feed and search endpoints and the Trending query |
+| `src/server` | Provider policies, normalization, aggregation, ranking, cursor validation and process-local caches |
 | `src/lib` | Shared utilities such as class merging |
-| `src/types` | Normalized news, movie, and social content contracts |
+| `src/types` | Normalized content, feed, search and Trending response types |
 | `tests` | Unit and integration tests |
 | `docs` | Assignment documentation |
 
@@ -62,7 +68,7 @@ The social feed and automated tests require no API credentials. For local provid
 
 Trending uses the shared content cards and bookmark controls. Existing saved fixtures retain their sample labels.
 
-Saving, preference persistence, and drag-and-drop are planned for later phases. See the [assignment requirements tracker](docs/requirements.md).
+Favorites work across dashboard routes for the current session. Browser persistence and drag-and-drop remain open. See the [assignment requirements tracker](docs/requirements.md).
 
 ## Phase 3A server providers
 
@@ -78,13 +84,13 @@ PulseFeed accepts NewsAPI requests when the zero-based starting offset `(page - 
 
 All pages start at 1. Zod validates inputs before I/O. The shared HTTP helper uses native fetch with an eight-second timeout, no persistent cache, redirects or retries. NewsAPI uses the X-Api-Key header. TMDB sends the read access token in the `Authorization: Bearer <token>` header. Keep authentication headers out of logs and traces.
 
-Each result includes provider identity and an `ok` discriminator. Success carries typed ContentItem variants and pagination. The feed follows each provider’s nullable `nextPage` independently. Reported totals and request limits determine continuation even on short pages. Empty arrays succeed with reported totals intact and `nextPage: null`. Invalid envelopes and wholly unusable nonempty pages fail. Mixed pages retain valid records, deduplicated by ID. Missing descriptions become empty strings. Missing dates and unavailable scores remain unset. Failures carry only a controlled error code alongside identity and status.
+Each result includes provider identity and an `ok` discriminator. Success carries typed ContentItem variants and pagination. The feed follows each provider’s nullable `nextPage` independently. Reported totals and request limits determine continuation even on short pages. Empty arrays succeed with reported totals intact and `nextPage: null`. Invalid envelopes and nonempty pages containing only malformed records fail. Popular, discovery, search and weekly TMDB results exclude validated records with `adult: true`. False or missing flags are accepted. A page filtered to zero items retains upstream totals and any native next page for manual continuation. Mixed pages retain valid records, deduplicated by ID. Missing descriptions become empty strings. Missing dates and unavailable scores remain unset. Failures carry only a controlled error code alongside identity and status.
 
 For non-2xx NewsAPI responses, recognized codes in validated error envelopes take priority over HTTP status. PulseFeed maps `maximumResultsReached` to `invalid_input` and `apiKeyExhausted` to `rate_limit`. Malformed or unknown errors fall back to HTTP status. The eight-second timeout covers headers and body reads.
 
 ### Verification and deployment
 
-Earlier manual checks returned HTTP 200 for NewsAPI and TMDB v3 API-key authentication. NewsAPI returned four technology articles for a requested five and reported 38 results. TMDB popular page 1 returned movie titles and reported 20,001 results. Live bearer verification is pending on the alternative network because TMDB DNS resolution fails on the original network (`EAI_AGAIN`). Automated tests mock remote calls. The provider tests cover normalization, authentication, pagination, configuration, malformed data, error isolation and simulated content. Vitest maps the server-only marker to Next’s bundled empty module because it runs outside Next’s resolver.
+Earlier manual checks returned HTTP 200 for NewsAPI and TMDB v3 API-key authentication. NewsAPI returned four technology articles for a requested five and reported 38 results. TMDB popular page 1 returned movie titles and reported 20,001 results. Later live checks verified TMDB Bearer authentication before Phase 4F.2. Automated tests mock remote calls. The provider tests cover normalization, authentication, pagination, configuration, malformed data, error isolation and simulated content. Vitest maps the server-only marker to Next’s bundled empty module because it runs outside Next’s resolver.
 
 The [NewsAPI Developer plan](https://newsapi.org/pricing) is for development and testing only. Staging and production use require a separate deployment decision. Before deployment, complete [TMDB attribution and approved logo placement](https://developer.themoviedb.org/docs/faq).
 
@@ -116,7 +122,7 @@ Unknown, duplicate, empty or invalid parameters return HTTP 400 before provider 
 
 ### News policy and local checks
 
-News is disabled by default. Only `NODE_ENV=development` with the server setting `FEED_NEWS_SOURCE=newsapi` enables live news through this route. Use the existing server credential setup above. Production builds, including Vercel preview and production deployments, keep news disabled even with that setting. Keep development servers local. The Developer plan does not authorize public deployment. Revisit licensing and this guard before enabling deployed news. This guard applies to the feed service. Direct provider calls still require separate care.
+News is disabled by default. Only `NODE_ENV=development` with the server setting `FEED_NEWS_SOURCE=newsapi` enables live news through this route. Use the existing server credential setup above. Production builds, including Vercel preview and production deployments, keep news disabled even with that setting. Keep development servers local. The Developer plan does not authorize public deployment. Revisit licensing and this guard before enabling deployed news. Feed, search and Trending check the shared server policy. Direct headline and Everything calls enforce it before reading a key or making a request.
 
 Disabled news reports `newsMode: "disabled"` and a selected active news provider fails with `disabled`. Enabled news reports `newsMode: "newsapi"` even when credentials are missing or a request fails. There is no synthetic news fallback.
 
@@ -166,7 +172,7 @@ Selected active providers run concurrently with independent exception handling. 
 
 The version 1 cursor contains the effective type, category, optional canonical sources and interests, and three independent page numbers or nulls. It is canonical base64url JSON up to 256 characters, encoded without encryption or a signature. Treat it as opaque. Clients can construct valid states. The server checks structure, filters and page limits (news 1–10, TMDB 1–500, social 1–1000). Excluded providers must have null pages. Successful providers advance using their own next page. A final page reports success on receipt and exhausted on subsequent requests. Exhausted and excluded sources are skipped.
 
-A partial response preserves failed pages for the next client request, including disabled news. No automatic retries occur. If only failures remain, the next request can return 503. All active providers failing yields `{"status":"error","error":"unavailable","hasMore":false,"nextCursor":null}` plus providers and newsMode. Retry the same input manually after recovery. All exhausted yields an empty 200 with no cursor. HTTP 400 and 500 use `{"status":"error","error":"invalid_request"}` and `{"status":"error","error":"internal"}` respectively.
+Temporary failures keep their positions for manual recovery. Disabled news remains disclosed and is skipped. It cannot create a continuation by itself. With only News and Social selected and news disabled, the tenth social page ends with `hasMore: false` and `nextCursor: null`. All active providers failing yields `{"status":"error","error":"unavailable","hasMore":false,"nextCursor":null}` plus providers and newsMode. Retry the same input manually after recovery. All exhausted yields an empty 200 with no cursor. HTTP 400 and 500 use `{"status":"error","error":"invalid_request"}` and `{"status":"error","error":"internal"}` respectively.
 
 ### Cache and evidence
 
@@ -184,9 +190,9 @@ For You subscribes to `contentApi.useGetFeedInfiniteQuery` in the existing Redux
 
 The first GET omits the cursor. Load more passes through the exact next cursor when hasMore is true and the cursor is present and unused. The grid preserves server and page order, keeping the first item per ID. Only a leading news article becomes featured. NewsAPI headlines and TMDB movies depend on provider availability. Social posts are simulated.
 
-After a successful page adds unique items, a fresh window scroll arms an IntersectionObserver on Load more. One intersection disconnects it and requests one page. Pending requests, errors, partial results (including failed or disabled providers), empty pages and duplicate-only pages suspend automatic loading. Filter changes and unmounts clean up observation. Manual continuation can resume progress when the cursor remains valid. The opaque cursor may cover only unavailable sources, so a manual request can still return 503.
+After a successful page or a partial page affected only by disabled news adds unique items, a fresh window scroll arms an IntersectionObserver on Load more. One intersection disconnects it and requests one page. Pending requests, errors, temporary provider failures, empty pages and duplicate-only pages suspend automatic loading. Filter changes and unmounts clean up observation. Manual continuation can resume progress when the cursor remains valid. The opaque cursor may cover only unavailable sources, so a manual request can still return 503.
 
-Initial skeletons give way to cards, an empty state or a controlled error. Partial results identify unavailable sources. Continuation errors keep existing cards and retry the same cursor. A disabled-only 503 explains configuration and suppresses retry. Raw errors stay out of the UI.
+Initial skeletons give way to cards, an empty state or a controlled error. Feed and search show genuine empty states only after terminal success with no visible items. Partial results identify unavailable sources even when there are no cards. Continuation errors keep existing cards and retry the same cursor. A disabled-only 503 explains configuration and suppresses retry. Raw errors stay out of the UI.
 
 For partial results, **Load more and retry sources** continues the active filter with its existing cursor. Successful sources can advance while failed sources retry their retained pages. The latest response replaces the warning. Switching filters keeps their caches independent. Disabled news is identified separately. A disabled-only partial page retains ordinary Load more when pagination is possible. Without a usable cursor, the dashboard keeps existing results and offers no continuation.
 
@@ -196,7 +202,7 @@ News without approved artwork uses a full-width featured story or a compact stan
 
 The developer verified live NewsAPI integration (ten articles through the route) and reported browser checks. Social pagination and partial-failure behavior were verified. The pre-correction baseline passed lint, type checking, 121 tests across seven files and a clean production build with dynamic `/api/feed` and static dashboard routes.
 
-Phase 3D.2 passed 128 tests across seven files with mocked HTTP. A fresh external production build and browser checks of the revised layouts remain pending. Live TMDB bearer authentication remains network-blocked. TMDB attribution and an approved logo, public endpoint quota protection and the full original assignment cross-check remain open. Preview routes do not complete Phase 4–8 functionality.
+Phase 3D.2 passed 128 tests across seven files with mocked HTTP. At that milestone, browser checks and a fresh build were pending and network access blocked TMDB Bearer verification. TMDB attribution and an approved logo, public endpoint quota protection and the full original assignment cross-check remain open. Preview routes do not complete Phase 4–8 functionality.
 
 ## Phase 3E community feed
 
@@ -231,11 +237,11 @@ The client and route normalize lists in registry order. Clearing interests omits
 
 These rules use explicit session choices only. There is no behavioral history, collaborative filtering, AI inference or global upstream ranking. Persistence remains pending.
 
-Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. The developer will run the clean production build separately.
+Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. Build verification was tracked separately at this milestone.
 
 ## Phase 4C cross-category search
 
-The shared header keeps raw input local and submits a normalized query to the session Redux store after 400 ms without edits. Enter submits immediately. Clear and Escape cancel pending work and restore the feed on `/`. From Settings, Favorites or Trending, submitting navigates to `/`. Dashboard navigation preserves the submitted query until cleared or reloaded. There is no saved history or shareable search URL.
+The shared header keeps raw input local and submits a normalized query to the session Redux store after 400 ms without edits. Enter submits immediately. Clear and Escape cancel pending work and restore the feed on `/`. From Settings, Favorites or Trending, submitting navigates to `/`. Changing routes cancels a pending edit and restores the submitted Redux query or an empty input. A search submission updates Redux before navigation, preserving the new query. There is no saved history or shareable search URL.
 
 `GET /api/search?q=artificial%20intelligence&type=all` accepts required `q`, optional `type` (default `all`, also `news`, `movie`, `social`) and optional opaque `cursor`. Trim and collapse whitespace, retaining case and punctuation. Queries must contain 2–100 Unicode code points after normalization. Controls, duplicate or unknown fields, invalid filters and incompatible cursors return 400. Encoded parameters are capped at 2,048 characters. Responses share the feed envelope, private no-store headers and sanitized errors.
 
@@ -245,13 +251,13 @@ Search ignores enabled sources, interests, headline category and movie genres. T
 - TMDB uses bearer authentication at `/3/search/movie` with `en-US`, `include_adult=false` and native pages through page 500. Both remote searches reuse the normalizers, URL safeguards and eight-second timeout.
 - Social searches all 60 simulated posts before slicing six per page. Every distinct case-insensitive word must match. Each scores its best field, with four points for title, two for tags, category or author name, handle or descriptor, and one for description. A contiguous title phrase adds five points per distinct term. Ties retain dataset order.
 
-Version 2 base64url cursors carry a SHA-256 fingerprint of the normalized query, type and bounded provider positions. They are limited to 256 characters and incompatible with feed cursors. Successful sources advance independently. Excluded and exhausted sources stay inactive. Partial HTTP 200 responses keep good cards and retryable positions. Disabled news alone cannot create a continuation. Complete active-source failure returns 503. Manual retry preserves loaded pages. Only successful pages adding unique IDs arm further automatic loading on a fresh scroll. Repeated cursors stop pagination.
+Version 2 base64url cursors carry a SHA-256 fingerprint of the normalized query, type and bounded provider positions. They are limited to 256 characters and incompatible with feed cursors. Successful sources advance independently. Excluded and exhausted sources stay inactive. Partial HTTP 200 responses keep good cards and retryable positions. Disabled news alone cannot create a continuation. Complete active-source failure returns 503. Manual retry preserves loaded pages. Pages adding unique IDs allow automatic loading on a fresh scroll and intersection when all active sources succeeded or only disabled news was unavailable. Repeated cursors stop pagination.
 
 The existing RTK Query slice subscribes to either feed or search. Search keys use query and type. Only current pages contribute to the unique loaded count. Feed and search filters are separate. Unused search pages expire after 60 seconds and feed pages after 120 seconds. Clearing restores compatible cached pages while available.
 
 A separate process-local search cache holds up to 128 successful remote pages for 60 seconds, evicting oldest insertions. Keys include source, mode, options, normalized query and page. Identical pending requests coalesce, with up to 128 distinct pending keys per cache. Failures are never cached as successes. Social matching stays local. Deployment-level quotas and rate limiting remain necessary.
 
-Phase 4C passed ESLint, TypeScript, all 178 tests across nine files (162 existing and 16 new), and Git whitespace checks. External requests were mocked. The developer will run the clean production build separately.
+Phase 4C passed ESLint, TypeScript, all 178 tests across nine files (162 existing and 16 new), and Git whitespace checks. External requests were mocked. Build verification was tracked separately at this milestone.
 
 ## Phase 4D Favorites
 
@@ -265,7 +271,7 @@ The native bookmark button supports Enter and Space, a visible focus ring, outli
 
 Refreshing clears the collection. Persistence is planned for Phase 5. Reordering, motion, browser and end-to-end checks, CI, attribution, deployment, the demo and assignment review remain open.
 
-Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and seven new) and Git whitespace checks. HTTP responses were mocked. The developer will run the clean production build separately.
+Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and seven new) and Git whitespace checks. HTTP responses were mocked. Build verification was tracked separately at this milestone.
 
 ## Phase 4E dynamic Trending
 
