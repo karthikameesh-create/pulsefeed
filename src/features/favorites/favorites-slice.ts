@@ -1,3 +1,4 @@
+import { favorite, maxFavorites } from "../persistence/schema";
 import { restoreSnapshot } from "../persistence/restore";
 import { createEntityAdapter, createSelector, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { ContentItem } from "@/types/content";
@@ -19,6 +20,12 @@ function prepare(item: ContentItem) {
   return { payload: { item, savedAt: new Date().toISOString() } };
 }
 
+function admit(state: ReturnType<typeof adapter.getInitialState>, entry: FavoriteEntry) {
+  if (state.ids.length >= maxFavorites || Object.hasOwn(state.entities, entry.item.id)) return;
+  const result = favorite.safeParse(entry);
+  if (result.success) adapter.addOne(state, result.data);
+}
+
 const favoritesSlice = createSlice({
   name: "favorites",
   initialState: adapter.getInitialState(),
@@ -31,7 +38,7 @@ const favoritesSlice = createSlice({
     addFavorite: {
       prepare,
       reducer(state, { payload }: PayloadAction<FavoriteEntry>) {
-        adapter.addOne(state, payload);
+        admit(state, payload);
       },
     },
     removeFavorite: adapter.removeOne,
@@ -39,8 +46,8 @@ const favoritesSlice = createSlice({
       prepare,
       reducer(state, { payload }: PayloadAction<FavoriteEntry>) {
         const id = payload.item.id;
-        if (state.entities[id]) adapter.removeOne(state, id);
-        else adapter.addOne(state, payload);
+        if (Object.hasOwn(state.entities, id)) adapter.removeOne(state, id);
+        else admit(state, payload);
       },
     },
   },
@@ -58,7 +65,7 @@ export const {
 type State = Parameters<typeof favoritesSlice.selectSlice>[0];
 
 export function selectIsFavorite(state: State, id: string) {
-  return Boolean(selectFavoriteById(state, id));
+  return Object.hasOwn(state.favorites.entities, id);
 }
 
 export const selectFavoritesByType = createSelector(

@@ -1,9 +1,10 @@
+import { maxOrderSize, mergeOrder } from "./order";
 import { restoreSnapshot } from "../persistence/restore";
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { FeedArgs } from "../feed/preferences";
 
 export const maxContexts = 24;
-export const maxOrderSize = 2000;
+export { maxOrderSize };
 
 export function orderKey({ type, category, sources, interests }: FeedArgs) {
   return JSON.stringify([type, category, sources, interests]);
@@ -29,11 +30,12 @@ const ordering = createSlice({
           ids.some(id => typeof id !== "string" || !id.trim()) ||
           new Set(ids).size !== ids.length) return;
 
+      const merged = mergeOrder(state.orders[context], ids);
       // Tuple keys are non-numeric, so insertion order tracks the last edit.
       delete state.orders[context];
       const keys = Object.keys(state.orders);
       if (keys.length >= maxContexts) delete state.orders[keys[0]];
-      state.orders[context] = ids.slice();
+      state.orders[context] = merged;
     },
     resetOrder(state, { payload }: PayloadAction<string>) {
       delete state.orders[payload];

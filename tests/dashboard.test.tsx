@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { renderToString } from "react-dom/server";
-import { StrictMode } from "react";
+import { Navigation } from "@/components/dashboard/navigation";
+import { orderKey } from "@/features/ordering/ordering-slice";
+import { Interests } from "@/features/preferences/settings-controls";
+import { StrictMode, Suspense, useContext, useLayoutEffect } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -15,7 +18,7 @@ import { ContentImage } from "@/components/content/content-image";
 import { ContentError } from "@/components/content/content-states";
 import { MobileNavigation } from "@/components/dashboard/mobile-navigation";
 import { sampleFeed, sampleTrending } from "@/features/feed/fixtures";
-import { Provider } from "react-redux";
+import { Provider, ReactReduxContext } from "react-redux";
 import { contentApi } from "@/services/content-api";
 import { makeStore } from "@/store/store";
 import { ThemePreference } from "@/features/preferences/theme-preference";
@@ -437,6 +440,7 @@ it("retries only the failed cursor, keeps first occurrences and restores cached 
   loadMore().focus();
   await user.keyboard("{Enter}");
   const retry = await screen.findByRole("button", { name: "Retry loading more" });
+  expect(retry).toHaveFocus();
   expect(screen.getByText(first.title)).toBeVisible();
   await user.click(retry);
   await screen.findByText(second.title);
@@ -615,6 +619,7 @@ it("requires another scroll after each successful automatic page", async () => {
     .mockResolvedValueOnce(page([social]));
   renderFeed();
   await screen.findByText(first.title);
+  bookmark(first.title).focus();
   fireEvent.scroll(window);
   act(() => observers[0].intersect());
   await screen.findByText(second.title);
@@ -626,6 +631,7 @@ it("requires another scroll after each successful automatic page", async () => {
   expect(next.observe).toHaveBeenCalledOnce();
   act(() => { next.intersect(); next.intersect(); });
   await screen.findByText(social.title);
+  expect(bookmark(first.title)).toHaveFocus();
   expect(api).toHaveBeenCalledTimes(3);
 });
 
@@ -878,8 +884,10 @@ it("keeps partial results through continuation errors, retries the cursor and st
   fireEvent.click(screen.getByText(retryMore));
   await screen.findByText("Retry loading more");
   expect(screen.getByText(first.title)).toBeVisible();
+  act(() => screen.getByText("Retry loading more").focus());
   fireEvent.click(screen.getByText("Retry loading more"));
   await screen.findByText("2 results loaded");
+  expect(screen.getByText("2 results loaded")).toHaveFocus();
   expect(screen.getAllByRole("article")).toHaveLength(2);
   expect(screen.queryByText("Load more")).toBeNull();
   for (const [req] of api.mock.calls.slice(2)) {
@@ -1194,6 +1202,7 @@ it("moves ordinary cards by keyboard, keeps focus and bookmarks, then restores r
   act(() => { store.dispatch(setTheme("light")); });
   expect(cardTitles()).toEqual([first.title, social.title, second.title]);
   await user.click(screen.getByText("Reset order"));
+  expect(screen.getByText("Customize order")).toHaveFocus();
   expect(cardTitles()).toEqual([first.title, second.title, social.title]);
   expect(bookmark(social.title)).toHaveAttribute("aria-pressed", "true");
   expect(api).toHaveBeenCalledOnce();
@@ -1293,4 +1302,125 @@ it("renders a deterministic Favorites placeholder on the server without touching
   expect(html).toContain("Loading favorites");
   expect(html).not.toContain("No favorites yet");
   expect(read).not.toHaveBeenCalled();
+});
+
+it("hydrates a Suspense boundary with the original provider snapshot before showing restored selections", async () => {
+  const snapshots: unknown[] = [];
+  function Probe() {
+    const context = useContext(ReactReduxContext);
+    useLayoutEffect(() => {
+      snapshots.push(context?.getServerState?.());
+    });
+    return <><Navigation /><Interests /></>;
+  }
+  const tree = <StrictMode><StoreProvider><Suspense><Probe /></Suspense></StoreProvider></StrictMode>;
+  const container = document.body.appendChild(document.createElement("div"));
+  container.innerHTML = renderToString(tree);
+  expect(container).toHaveTextContent("0 saved");
+  expect(container).toHaveTextContent("7 of 7 selected");
+  const raw = JSON.stringify({ version: 1, preferences: { selectedInterests: [] },
+    favorites: [{ item: first, savedAt: "2026-01-01T00:00:00.000Z" }] });
+  localStorage.setItem(storageKey, raw);
+  const errors = vi.fn();
+  const view = render(tree, { container, hydrate: true, onRecoverableError: errors });
+  await screen.findByText("1 saved");
+  expect(container).toHaveTextContent("0 of 7 selected");
+  fireEvent.click(screen.getByText("Technology and AI"));
+  expect(container).toHaveTextContent("1 of 7 selected");
+  expect(errors).not.toHaveBeenCalled();
+  expect(snapshots[0]).toMatchObject({ favorites: { ids: [] }, preferences: makeStore().getState().preferences });
+  view.rerender(<StrictMode><StoreProvider><Suspense><Probe /></Suspense></StoreProvider></StrictMode>);
+  expect(snapshots.length).toBeGreaterThan(1);
+  expect(snapshots.every(snapshot => snapshot === snapshots[0])).toBe(true);
+  view.rerender(<StoreProvider><Probe /></StoreProvider>);
+  expect(snapshots.at(-1)).not.toBe(snapshots[0]);
+
+});
+
+it("returns keyboard focus to Done on reset while editing", async () => {
+  const user = userEvent.setup();
+  api.mockResolvedValueOnce(page([first, second, social]));
+  renderFeed();
+  await user.click(await screen.findByText("Customize order"));
+  await user.click(screen.getByLabelText(`Move earlier: ${social.title}`));
+  screen.getByText("Reset order").focus();
+  await user.keyboard("{Enter}");
+  expect(screen.getByText("Done")).toHaveFocus();
+  expect(screen.getByText("Recommended order restored.")).toHaveAttribute("aria-live", "polite");
+});
+
+it("keeps keyboard focus through a pending continuation and focuses the total at the end", async () => {
+  const user = userEvent.setup();
+  let finish!: (response: Response) => void;
+  api.mockResolvedValueOnce(page([first], "next"))
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce(page([social]));
+  renderFeed();
+  await screen.findByText(first.title);
+  act(() => loadMore().focus());
+  await user.keyboard("{Enter}");
+  const pending = await screen.findByRole("button", { name: "Loading more…" });
+  expect(pending).toHaveFocus();
+  expect(pending).toHaveAttribute("aria-disabled", "true");
+  await user.keyboard("{Enter}");
+  expect(api).toHaveBeenCalledTimes(2);
+  finish(page([second], "last"));
+  await screen.findByText(second.title);
+  expect(loadMore()).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByText("3 items")).toHaveFocus();
+});
+
+it("leaves focus alone when the user moves away during manual pagination", async () => {
+  let finish!: (response: Response) => void;
+  api.mockResolvedValueOnce(page([first], "next"))
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  renderFeed();
+  await screen.findByText(first.title);
+  act(() => loadMore().focus());
+  fireEvent.click(loadMore());
+  await screen.findByText("Loading more…", { selector: "button" });
+  act(() => bookmark(first.title).focus());
+  finish(page([second]));
+  await screen.findByText(second.title);
+  expect(bookmark(first.title)).toHaveFocus();
+});
+
+it("explains incompatible bookmarks without showing a successful save", () => {
+  const movie = { ...sampleFeed[2], description: "x".repeat(16385) };
+  render(<StoreProvider><ContentCard item={movie} /></StoreProvider>);
+  fireEvent.click(bookmark(movie.title));
+  expect(screen.getByRole("alert")).toHaveTextContent("Try another item");
+  expect(bookmark(movie.title)).toHaveAttribute("aria-pressed", "false");
+  expect(localStorage.getItem(storageKey)).toBeNull();
+});
+
+it("hydrates the personalized feed once with restored interests under Strict Mode", async () => {
+  const tree = <StrictMode><StoreProvider><Suspense><FeedPage /></Suspense></StoreProvider></StrictMode>;
+  const container = document.body.appendChild(document.createElement("div"));
+  container.innerHTML = renderToString(tree);
+  localStorage.setItem(storageKey, JSON.stringify({ version: 1, preferences: {
+    preferredNewsCategory: "business", selectedInterests: ["Science and Innovation"],
+  } }));
+  const errors = vi.fn();
+  const reads = vi.spyOn(Storage.prototype, "getItem");
+  const writes = vi.spyOn(Storage.prototype, "setItem");
+  render(tree, { container, hydrate: true, onRecoverableError: errors });
+  await screen.findAllByRole("article");
+  expect(errors).not.toHaveBeenCalled();
+  expect(reads).toHaveBeenCalledOnce();
+  expect(writes).not.toHaveBeenCalled();
+  expect(api).toHaveBeenCalledOnce();
+  expect(new URL(api.mock.calls[0][0].url).search).toBe("?type=all&category=business&interests=science");
+});
+
+it("focuses the feed list when reset removes the only ordering control", async () => {
+  const context = orderKey({ type: "all", category: "technology" });
+  localStorage.setItem(storageKey, JSON.stringify({ version: 1, ordering: [[context, ["later", social.id]]] }));
+  api.mockResolvedValueOnce(page([social]));
+  renderFeed();
+  (await screen.findByText("Reset order")).focus();
+  await userEvent.setup().keyboard("{Enter}");
+  expect(screen.getByRole("list", { name: "Feed cards" })).toHaveFocus();
+  expect(JSON.parse(localStorage.getItem(storageKey)!).ordering).toEqual([]);
 });

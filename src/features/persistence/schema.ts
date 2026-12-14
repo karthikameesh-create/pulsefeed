@@ -43,7 +43,7 @@ const fields = {
 };
 const image = z.string().max(2048);
 const count = z.int().nonnegative();
-const favorite = z.object({
+export const favorite = z.object({
   savedAt: z.iso.datetime({ precision: 3 }),
   item: z.discriminatedUnion("type", [
     z.object({

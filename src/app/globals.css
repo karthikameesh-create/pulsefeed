@@ -403,6 +403,8 @@ html:has(.mobile-drawer[open]) { overflow: hidden; }
 }
 .card-context { min-width: 0; }
 .card-header { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.card-header:has(> [role="alert"]) { flex-wrap: wrap; }
+.card-header > [role="alert"] { flex-basis: 100%; }
 .bookmark-button { flex: none; }
 .bookmark-button[aria-pressed="true"] { color: var(--accent-soft); }
 .favorite-count { margin-inline-start: auto; font-variant-numeric: tabular-nums; font-size: 0.8rem; }

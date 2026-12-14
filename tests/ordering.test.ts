@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { sampleFeed } from "@/features/feed/fixtures";
 import { feedArgs, topics } from "@/features/feed/preferences";
-import { moveCard, orderedItems } from "@/features/ordering/order";
+import { mergeOrder, moveCard, orderedItems } from "@/features/ordering/order";
 import {
   clearOrders, maxContexts, maxOrderSize, orderKey, resetOrder, selectOrder, setOrder,
 } from "@/features/ordering/ordering-slice";
@@ -68,4 +68,18 @@ it("rejects invalid sequences atomically and evicts the least recently edited co
   expect(Object.keys(store.getState().ordering.orders)).toHaveLength(maxContexts);
   expect(selectOrder(store.getState(), context)).toEqual([b.id, a.id]);
   expect(selectOrder(store.getState(), other)).toBeUndefined();
+});
+
+it("fills visible slots once and appends new IDs without mutating either sequence", () => {
+  const saved = Object.freeze(["D", "B", "unknown", "A", "D"]);
+  const visible = Object.freeze(["A", "A", "new", "B"]);
+  expect(mergeOrder(undefined, visible)).toEqual(["A", "new", "B"]);
+  const merged = mergeOrder(saved, visible);
+  expect(merged).toEqual(["D", "A", "unknown", "new", "B"]);
+  expect(mergeOrder(merged, ["B", "A"])).toEqual(["D", "B", "unknown", "new", "A"]);
+});
+
+it("reserves space for visible IDs before retaining the earliest unavailable IDs", () => {
+  const saved = Array.from({ length: maxOrderSize }, (_, i) => String(i));
+  expect(mergeOrder(saved, ["new", "0"])).toEqual(["new", ...saved.slice(1, -1), "0"]);
 });

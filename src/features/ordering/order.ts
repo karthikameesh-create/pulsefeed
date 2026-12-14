@@ -1,5 +1,24 @@
 import type { ContentItem } from "@/types/content";
 
+export const maxOrderSize = 2000;
+
+// Keep absent cards in their slots. Reserve space for every visible card first.
+export function mergeOrder(previous: readonly string[] = [], reordered: readonly string[]) {
+  const visible = new Set(reordered);
+  const ids = [...visible];
+  let spare = maxOrderSize - ids.length;
+  let next = 0;
+  const merged: string[] = [];
+  for (const id of new Set(previous)) {
+    if (visible.has(id)) merged.push(ids[next++]);
+    else if (spare > 0) {
+      merged.push(id);
+      spare--;
+    }
+  }
+  return merged.concat(ids.slice(next));
+}
+
 export function orderedItems(items: readonly ContentItem[], saved: readonly string[] = []) {
   const remaining = new Map<string, ContentItem>();
   for (const item of items) {

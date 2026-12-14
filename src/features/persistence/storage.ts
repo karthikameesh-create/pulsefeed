@@ -21,7 +21,7 @@ export function decode(raw: string | null): ReadResult {
   }
 }
 
-function encode(state: RootState) {
+export function encode(state: RootState) {
   if (state.favorites.ids.length > maxFavorites) return;
   const snapshot = envelope.safeParse({
     version: 1,

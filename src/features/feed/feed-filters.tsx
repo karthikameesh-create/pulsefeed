@@ -3,7 +3,7 @@
 import { skipToken } from "@reduxjs/toolkit/query";
 import { PageIntro } from "@/components/dashboard/page-intro";
 import { ContentFilters, type Filter } from "@/components/content/content-filters";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ContentError, ContentSkeleton, EmptyState } from "@/components/content/content-states";
 import type { ContentItem } from "@/types/content";
 import { ContentCard } from "@/components/content/content-card";
@@ -88,6 +88,22 @@ export function FeedFilters() {
   const message = sources?.message || (q ? "Search is temporarily unavailable." : "The feed is temporarily unavailable.");
   const recover = !error && last?.status === "partial" && sources?.retryable;
   const more = useRef<HTMLButtonElement>(null);
+  const count = useRef<HTMLParagraphElement>(null);
+  const paginationKey = context ?? JSON.stringify([q, filter]);
+  const manual = useRef<string | null>(null);
+  const showMore = hasNextPage && !(error && sources?.disabledOnly);
+  const [focused, setFocused] = useState(false);
+  // Removing a button does not reliably fire blur.
+  if (focused && !showMore) setFocused(false);
+
+  useLayoutEffect(() => {
+    if (manual.current !== paginationKey) manual.current = null;
+    if (isFetching || !manual.current) return;
+    manual.current = null;
+    // A continuing page or retry keeps the same focused button.
+    if (!more.current && document.activeElement === document.body) count.current?.focus();
+  }, [paginationKey, isFetching, last, error]);
+
   const automatic = !editing && hasNextPage && added && (last?.status === "success" || sources?.disabledOnly) && !isFetching && !error;
 
   useEffect(() => {
@@ -124,7 +140,7 @@ export function FeedFilters() {
       />
       <div className="feed-toolbar">
         <ContentFilters filter={filter} setFilter={setFilter} shortLabel={Boolean(q)} />
-        <p role="status" className="feed-count">
+        <p ref={count} tabIndex={-1} role="status" className="feed-count">
           {isFetching ? (last ? "Loading more…" : q ? "Searching…" : "Loading feed…")
             : last && q ? `${visible.length} ${visible.length === 1 ? "result" : "results"} loaded`
             : last ? `${visible.length} ${visible.length === 1 ? "item" : "items"}` : null}
@@ -173,10 +189,20 @@ export function FeedFilters() {
               description={q ? "Try another search or content type." : "Choose another content type or check back later."}
             />
           ) : null}
-          {hasNextPage && !(error && sources?.disabledOnly) && (
+          {showMore && (
             <div className="mt-5 text-center">
-              <button ref={more} className="action-link" type="button" disabled={isFetching}
-                onClick={() => void fetchNextPage()}>
+              <button ref={more} className="action-link" type="button" disabled={isFetching && !focused}
+                aria-disabled={isFetching}
+                onFocus={() => setFocused(true)}
+                onBlur={() => {
+                  setFocused(false);
+                  manual.current = null;
+                }}
+                onClick={event => {
+                  if (isFetching) return;
+                  manual.current = event.currentTarget === document.activeElement ? paginationKey : null;
+                  void fetchNextPage();
+                }}>
                 {isFetching ? "Loading more…" : error ? "Retry loading more"
                   : recover ? "Load more and retry sources" : "Load more"}
               </button>

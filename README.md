@@ -26,7 +26,7 @@ The developer verified the Phase 5B external production build.
 
 ## Phase 5C browser persistence
 
-The root provider creates an independent Redux store with deterministic defaults. Server rendering and initial hydration show the feed skeleton and a Favorites loading message. A client layout effect reads `pulsefeed:state` from localStorage and dispatches one validated restoration action before subscribing. Only the ordinary feed waits for readiness via RTK Query’s `skipToken`. Search and Trending stay independent. The theme effect then applies Dark, Light or the current system preference and cleans up its media listener. The dark server page can appear before hydration. There is no inline script or hydration suppression.
+Each root provider creates an independent Redux store with deterministic defaults. It captures the initial state once and passes it to React Redux as `serverState` for the provider’s lifetime. Descendants that hydrate after restoration still read the server defaults during hydration, then subscribe to live Redux state. Server rendering and initial hydration show the feed skeleton and a Favorites loading message. A client layout effect reads `pulsefeed:state` from localStorage and dispatches one validated restoration action before subscribing. Only the ordinary feed waits for readiness via RTK Query’s `skipToken`. Search and Trending stay independent. The theme effect then applies Dark, Light or the current system preference and cleans up its media listener. The dark server page can appear before hydration. There is no inline script or hydration suppression.
 
 Version 1 stores only these fields alongside `version: 1`.
 
@@ -44,7 +44,15 @@ The subscription compares three slice references and synchronously saves changed
 
 Storage is local to the browser profile and origin, readable by same-origin JavaScript and unsuitable for secrets. Refreshes and ordinary restarts retain successful saves while site data remains available. Devices do not sync. Open tabs have independent memory and later writes can replace earlier snapshots without merging.
 
-**Verification** — 243 tests in 14 files passed, including provider remounts, mocked request counts and storage failures. ESLint and TypeScript passed. The clean Phase 5C build needs external verification because the sandbox denied the Turbopack CSS worker a port. Check real browser hydration, first paint, restart, offline Favorites, theme changes, keyboard focus, announcements, reduced motion and full-dashboard accessibility. jsdom cannot establish these browser results.
+### Phase 5D.2 reliability corrections
+
+- A reorder fills the saved positions of visible cards in the new sequence, leaving temporarily unavailable IDs in place. Extra visible IDs append in their edited order. Editing B A to A B after a partial restore of D C B A saves D C A B. If the merged list exceeds 2,000 IDs, visible IDs take priority and the earliest unavailable IDs fill the remaining space.
+- Reset clears the entire active order. After the update, focus moves to Done during customization, Customize order otherwise, or the feed list if neither button remains.
+- Manual feed and search pagination keeps a focused Load more button focusable but inactive while pending. Focus stays on Load more or Retry, then moves to the loaded count when the button disappears. Moving away or changing context cancels the transfer. Automatic loading never requests focus.
+- Bookmark additions use the durable Zod contract, including optional URL sanitization. Invalid records, additions beyond 500 favorites and additions that cannot fit the complete validated snapshot are rejected with guidance. No favorite is evicted. Duplicates keep the original timestamp and removal remains available at capacity. Browser quota and access failures still allow valid changes in memory and show the storage warning.
+- Whole-snapshot validation and writing remain synchronous. Bookmark admission also checks the prospective envelope. Near-limit performance measurement and cross-tab conflict handling remain deferred.
+
+**Verification** — 258 tests across 14 files passed, including React hydration in jsdom, Strict Mode request counts, focus recovery and storage failures. ESLint and TypeScript passed. The Phase 5D.2 Turbopack build was blocked when the CSS worker could not bind a port. Repeat a clean production build and check Chromium with local fixtures. Reload For You, Settings and Favorites with saved bookmarks and empty or customized interests, check for React #418 and verify the first request. Confirm keyboard focus and announcements, restart persistence, dragging, reduced motion and responsive layouts in the browser. jsdom cannot establish production hydration or accessibility conformance.
 
 Playwright E2E and GitHub Actions CI remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
 

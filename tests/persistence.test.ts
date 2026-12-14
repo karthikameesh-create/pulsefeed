@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { addFavorite, selectFavorites } from "@/features/favorites/favorites-slice";
+import { addFavorite, selectFavorites, toggleFavorite } from "@/features/favorites/favorites-slice";
 import { sampleFeed } from "@/features/feed/fixtures";
+import { orderedItems } from "@/features/ordering/order";
 import { maxContexts, maxOrderSize, orderKey, resetOrder, setOrder } from "@/features/ordering/ordering-slice";
 import { createPersistence, decode, maxLength, storageKey } from "@/features/persistence/storage";
 import { maxFavorites, recover } from "@/features/persistence/schema";
@@ -183,5 +184,99 @@ it("keeps an oversized edit in Redux and resumes saving once it fits", () => {
   expect(localStorage.getItem(storageKey)).toBe(original);
   store.dispatch(resetOrder(context));
   expect(status).toHaveBeenLastCalledWith("ready");
+  stop?.();
+});
+
+it("retains page two through a page-one reorder, refresh, continuation and reset", () => {
+  const items = sampleFeed.slice(0, 4);
+  const [a, b, c, d] = items.map(item => item.id);
+  localStorage.setItem(storageKey, JSON.stringify({ ...snapshot, ordering: [[context, [d, c, b, a]], [other, ["x"]]] }));
+  const store = makeStore();
+  const stop = createPersistence(store)(vi.fn());
+  const ids = (count: number, saved: string[]) => orderedItems(items.slice(0, count), saved).map(item => item.id);
+  expect(ids(2, store.getState().ordering.orders[context])).toEqual([b, a]);
+  store.dispatch(setOrder({ context, ids: [a, b] }));
+  stop?.();
+  const refreshed = makeStore();
+  createPersistence(refreshed)(vi.fn())?.();
+  const saved = refreshed.getState().ordering.orders[context];
+  expect(ids(2, saved)).toEqual([a, b]);
+  expect(ids(4, saved)).toEqual([d, c, a, b]);
+  refreshed.dispatch(resetOrder(context));
+  expect(refreshed.getState().ordering.orders).toEqual({ [other]: ["x"] });
+});
+
+it("admits 16384 characters, rejects 16385 and keeps saving theme and order", () => {
+  const store = makeStore();
+  const stop = createPersistence(store)(vi.fn());
+  const movie = { ...sampleFeed[2], description: "x".repeat(16384) };
+  store.dispatch(addFavorite(movie));
+  const raw = localStorage.getItem(storageKey);
+  const invalid = { ...movie, id: "oversized", description: movie.description + "x" };
+  store.dispatch(addFavorite(invalid));
+  store.dispatch(toggleFavorite(invalid));
+  expect(localStorage.getItem(storageKey)).toBe(raw);
+  expect(selectFavorites(store.getState()).map(f => f.item)).toEqual([movie]);
+  store.dispatch(setTheme("light"));
+  store.dispatch(setOrder({ context, ids: ["b", "a"] }));
+  expect(JSON.parse(localStorage.getItem(storageKey)!)).toMatchObject({
+    favorites: [{ item: movie }], preferences: { theme: "light" }, ordering: [[context, ["b", "a"]]],
+  });
+  stop?.();
+});
+
+it("rejects invalid metadata and prototype IDs and sanitizes unsafe optional URLs on admission", () => {
+  const store = makeStore();
+  store.dispatch(addFavorite({ ...entry.item, publishedAt: "today" }));
+  store.dispatch(toggleFavorite({ ...entry.item, id: "constructor" }));
+  store.dispatch(addFavorite({ ...entry.item, externalUrl: "javascript:alert(1)", imageUrl: "https://bad.example/x" }));
+  const entries = selectFavorites(store.getState());
+  expect(entries).toHaveLength(1);
+  expect(entries[0].item.externalUrl).toBeUndefined();
+  expect(entries[0].item.imageUrl).toBeUndefined();
+});
+
+it("rejects additions at capacity without eviction and permits removal and replacement", () => {
+  const favorites = Array.from({ length: maxFavorites }, (_, i) => ({ savedAt, item: { ...entry.item, id: String(i) } }));
+  localStorage.setItem(storageKey, JSON.stringify({ ...snapshot, favorites }));
+  const store = makeStore();
+  const stop = createPersistence(store)(vi.fn());
+  const before = store.getState().favorites;
+  store.dispatch(addFavorite(entry.item));
+  store.dispatch(toggleFavorite(entry.item));
+  expect(store.getState().favorites).toBe(before);
+  store.dispatch(toggleFavorite(favorites[0].item));
+  store.dispatch(addFavorite(entry.item));
+  expect(store.getState().favorites.ids).toHaveLength(maxFavorites);
+  expect(store.getState().favorites.ids).toContain(entry.item.id);
+  stop?.();
+});
+
+it("rejects a valid favorite that would exceed the combined envelope limit", () => {
+  const store = makeStore();
+  const stop = createPersistence(store)(vi.fn());
+  const ids = Array.from({ length: 1980 }, (_, i) => "a".repeat(495) + i);
+  store.dispatch(setOrder({ context, ids }));
+  const raw = localStorage.getItem(storageKey);
+  expect(raw!.length).toBeGreaterThan(maxLength - 16384);
+  store.dispatch(toggleFavorite({ ...entry.item, description: "x".repeat(16384) }));
+  expect(store.getState().favorites.ids).toEqual([]);
+  expect(localStorage.getItem(storageKey)).toBe(raw);
+  stop?.();
+});
+
+it("keeps a valid bookmark in memory on quota failure and retries on theme change", () => {
+  const original = JSON.stringify(snapshot);
+  localStorage.setItem(storageKey, original);
+  const store = makeStore();
+  const status = vi.fn();
+  const stop = createPersistence(store)(status);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new DOMException("", "QuotaExceededError"); });
+  store.dispatch(addFavorite(sampleFeed[2]));
+  expect(status).toHaveBeenLastCalledWith("unsaved");
+  expect(store.getState().favorites.ids).toHaveLength(2);
+  expect(localStorage.getItem(storageKey)).toBe(original);
+  store.dispatch(setTheme("system"));
+  expect(JSON.parse(localStorage.getItem(storageKey)!).favorites).toHaveLength(2);
   stop?.();
 });

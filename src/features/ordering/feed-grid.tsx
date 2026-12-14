@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ListOrdered, RotateCcw } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -32,6 +32,15 @@ export function FeedGrid({ items, context, editing, toggle }: {
   const dispatch = useAppDispatch();
   const saved = useAppSelector(state => selectOrder(state, context));
   const [announcement, announce] = useState("");
+  const customize = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const resetting = useRef(false);
+  useLayoutEffect(() => {
+    if (!saved && resetting.current) {
+      resetting.current = false;
+      (customize.current ?? list.current)?.focus();
+    }
+  }, [saved]);
   const cards = saved ? orderedItems(items, saved) : items;
   const limited = cards.length > maxOrderSize;
 
@@ -46,13 +55,14 @@ export function FeedGrid({ items, context, editing, toggle }: {
     <>
       <div className="mb-3 flex flex-wrap items-center gap-x-3">
         {(editing || (!limited && cards.length > 1)) && (
-          <button type="button" className="action-link" onClick={toggle}>
+          <button ref={customize} type="button" className="action-link" onClick={toggle}>
             {editing ? <Check size={16} /> : <ListOrdered size={16} />}
             {editing ? "Done" : "Customize order"}
           </button>
         )}
         {saved && (
           <button type="button" className="action-link" onClick={() => {
+            resetting.current = true;
             dispatch(resetOrder(context));
             announce("Recommended order restored.");
           }}>
@@ -69,7 +79,7 @@ export function FeedGrid({ items, context, editing, toggle }: {
       {limited && <p className="mb-3 text-sm text-muted">Reordering pauses above {maxOrderSize} loaded cards. All cards remain visible.</p>}
       <p className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
       <DndProvider backend={HTML5Backend}>
-        <ul className="content-grid">
+        <ul ref={list} tabIndex={-1} aria-label="Feed cards" className="content-grid">
           {cards.map((item, index) => (
             <ReorderableContentCard key={item.id} items={cards} index={index}
               context={context} move={move} editing={editing && !limited}
