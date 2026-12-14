@@ -1,3 +1,4 @@
+import { restoreSnapshot } from "../persistence/restore";
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { FeedArgs } from "../feed/preferences";
 
@@ -16,6 +17,11 @@ const initialState: OrderingState = { orders: {} };
 const ordering = createSlice({
   name: "ordering",
   initialState,
+  extraReducers: builder => {
+    builder.addCase(restoreSnapshot, (state, { payload }) => {
+      state.orders = Object.fromEntries(payload.ordering);
+    });
+  },
   reducers: {
     setOrder(state, { payload }: PayloadAction<{ context: string; ids: string[] }>) {
       const { context, ids } = payload;

@@ -63,7 +63,7 @@ export function FeedGrid({ items, context, editing, toggle }: {
       {editing && !limited && (
         <p className="mb-3 text-sm text-muted">
           Drag a handle onto another card or use the arrows to move earlier or later.
-          Changes apply only to this For You view for this session. Featured news stays fixed.
+          Changes apply only to this For You view. Featured news stays fixed.
         </p>
       )}
       {limited && <p className="mb-3 text-sm text-muted">Reordering pauses above {maxOrderSize} loaded cards. All cards remain visible.</p>}

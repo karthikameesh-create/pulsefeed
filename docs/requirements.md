@@ -8,7 +8,7 @@ This tracker reflects the available assignment summary. Cross-check it against t
 
 Drag a handle to another card to take its position, or use the labeled Move earlier and Move later buttons with a keyboard or touch. The buttons retain focus on the moved card and a polite live region announces its new position. **Done** closes the controls. **Reset order** restores recommendations for this view alone. React DnD 16.0.1 uses the HTML5 backend for customization. Native touch dragging and keyboard dragging are unsupported.
 
-The Redux `ordering.orders` map stores stable ID lists for up to 24 views, evicting the least recently edited view first. Keys use canonical `feedArgs` fields (filter, effective news category, sources and interests). Theme and cursors are excluded. Navigation restores saved orders within the store session. Refresh clears them. Above 2,000 ordinary cards, editing pauses and every card remains visible.
+The Redux `ordering.orders` map stores stable ID lists for up to 24 views, evicting the least recently edited view first. Keys use canonical `feedArgs` fields (filter, effective news category, sources and interests). Theme and cursors are excluded. Phase 5C restores saved orders across refreshes when browser storage is available. Above 2,000 ordinary cards, editing pauses and every card remains visible.
 
 The grid reads deduplicated pages without changing RTK Query. It skips unavailable saved IDs and appends unsaved cards in provider order. A valid drop or button press resolves current IDs and commits once. Hover and cancellation write nothing. Manual Load more and retries remain available during customization. Automatic loading resumes after Done with a fresh scroll and the existing pagination guards.
 
@@ -18,9 +18,33 @@ Framer Motion 15.0.2 animates changes to the saved ID list with a 270 ms positio
 
 New articles enter over 200 ms with a 4 px rise and a slight fade. Button colors and the bookmark icon respond over 140 ms. Reduced motion disables these effects and makes subsequent order changes immediate, including after a system preference change. Cards stretch within each row and align metadata without clipping headlines or posts.
 
-All 227 tests across 13 files passed, along with ESLint and TypeScript. An isolated Chromium grid with fixture data showed native drag highlighting, drop and reset transitions, keyboard focus with reduced motion, and no horizontal overflow at 320, 390, 768 and 1300 px. The full dashboard still needs browser and assistive technology checks. Repeat drag, cancel, keyboard moves, reset and Load more in both themes with reduced motion on and off. Verify focus, announcements, stable posters and request counts.
+At Phase 5B, all 227 tests across 13 files passed, along with ESLint and TypeScript. An isolated Chromium grid with fixture data showed native drag highlighting, drop and reset transitions, keyboard focus with reduced motion, and no horizontal overflow at 320, 390, 768 and 1300 px. The full dashboard still needs browser and assistive technology checks. Repeat drag, cancel, keyboard moves, reset and Load more in both themes with reduced motion on and off. Verify focus, announcements, stable posters and request counts.
 
-The Phase 5A external production build passed. Phase 5B needs an external `npm run build` because Turbopack could not bind the CSS worker port here. Phase 5C persistence, Playwright E2E and GitHub Actions CI remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
+The developer verified the Phase 5B external production build.
+
+## Phase 5C browser persistence
+
+The root provider creates an independent Redux store with deterministic defaults. Server rendering and initial hydration show the feed skeleton and a Favorites loading message. A client layout effect reads `pulsefeed:state` from localStorage and dispatches one validated restoration action before subscribing. Only the ordinary feed waits for readiness via RTK Query’s `skipToken`. Search and Trending stay independent. The theme effect then applies Dark, Light or the current system preference and cleans up its media listener. The dark server page can appear before hydration. There is no inline script or hydration suppression.
+
+Version 1 stores only these fields alongside `version: 1`.
+
+| Field | Format and recovery |
+| --- | --- |
+| `preferences` | Theme, enabled types, selected interests and preferred news category. Invalid fields use Redux defaults. Lists deduplicate in registry order. Empty interests are valid. Empty types restore all types. |
+| `favorites` | Up to 500 `{ item, savedAt }` snapshots. The entity adapter rebuilds newest-first order with ascending ID ties and original UTC milliseconds. No provider call is needed. Zod checks news, movie and simulated social fields, including sample flags, tags, dates, scores and engagement. Unsafe links and unapproved images are omitted. Existing local art, TMDB poster rules and fallback rendering apply. |
+| `ordering` | Up to 24 `[context, ids]` pairs in edit order, oldest first. Keys must round-trip through `feedArgs` and `orderKey`. Each list holds 1–2,000 unique IDs. Stale IDs are skipped and new cards append in provider order. |
+
+Zod strips unknown fields. Search, navigation, API caches, cursors, loading and error state, customization, drag state and credentials are excluded. Missing or malformed JSON uses defaults. Invalid records are skipped independently, the first valid duplicate wins and an over-count collection recovers as empty. Labels and IDs allow 512 characters, titles and images 2,048, links 4,096, descriptions 16,384 and tags 64 per item. Empty provider descriptions are valid.
+
+The 1,000,000 UTF-16 code unit ceiling bounds synchronous parsing and writing to roughly 2 MB of string data while allowing hundreds of typical cards. Browser quotas vary. Oversized input, an unsupported version or denied initial access disables saving for the tab and displays a warning. The original value stays intact. There is no startup rewrite. A later edit can replace malformed data with a valid snapshot.
+
+The subscription compares three slice references and synchronously saves changed snapshots without a debounce. Cleanup unsubscribes and Strict Mode reconnects without another restore. Failed validation, serialization, size or quota checks leave Redux and the previous stored snapshot intact. A warning remains until a successful relevant edit. Reset defaults affects preferences alone. Reset order removes one view. Removing a bookmark updates the next snapshot immediately.
+
+Storage is local to the browser profile and origin, readable by same-origin JavaScript and unsuitable for secrets. Refreshes and ordinary restarts retain successful saves while site data remains available. Devices do not sync. Open tabs have independent memory and later writes can replace earlier snapshots without merging.
+
+**Verification** — 243 tests in 14 files passed, including provider remounts, mocked request counts and storage failures. ESLint and TypeScript passed. The clean Phase 5C build needs external verification because the sandbox denied the Turbopack CSS worker a port. Check real browser hydration, first paint, restart, offline Favorites, theme changes, keyboard focus, announcements, reduced motion and full-dashboard accessibility. jsdom cannot establish these browser results.
+
+Playwright E2E and GitHub Actions CI remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
 
 The [source layout](../README.md#architecture) separates dashboard and API routes in `src/app`, session features in `src/features`, RTK Query endpoints in `src/services` and provider policies, ranking and aggregation in `src/server`.
 
@@ -36,13 +60,13 @@ The [source layout](../README.md#architecture) separates dashboard and API route
 | 6 | Personalized unified content feed | In Progress | Preference-aware retrieval and deterministic ranking implemented. Browser verification remains. |
 | 7 | Responsive sidebar and header | In Progress | Shared shell, active links, skip link, and native modal navigation are implemented. Each route has a distinct document title for route announcements. jsdom tests cover drawer dismissal and focus transfer to the active desktop link at the breakpoint. Browser viewport and native keyboard checks remain. |
 | 8 | Trending section | Verified | Three dynamic sections with up to six items each. Automated tests cover ranking, caching, partial failures, retry and bookmarks. |
-| 9 | Favorites section | Verified | Session bookmarks, filtering, cache independence, accessible removal and navigation counts have automated coverage. Browser checks remain. |
+| 9 | Favorites section | Verified | Browser-local bookmarks, filtering, cache independence, accessible removal and navigation counts have automated coverage. Browser checks remain. |
 | 10 | Settings section | Verified | Settings controls, keyboard interaction, reset and navigation within a session are covered by jsdom tests. Editing is tracked under configurable preferences. |
-| 11 | Configurable user preferences | In Progress | Redux editing and feed integration implemented. Persistence remains. |
+| 11 | Configurable user preferences | In Progress | Redux editing and feed integration implemented. Browser refresh verification remains. |
 | 12 | Debounced cross-category search | In Progress | Implemented with mocked provider and dashboard tests. Browser verification remains. |
 | 13 | Pagination or infinite scrolling | In Progress | Independent feed cursors tested. Incremental loading tested in jsdom. Browser checks remain. |
-| 14 | React DnD content reordering | In Progress | Session ordering and accessible controls pass automated tests. Native drop passed in an isolated Chromium grid. Full dashboard checks remain. |
-| 15 | Dark/light theme with persistence | In Progress | Dark, Light and System work across routes. Persistence remains for Phase 5. |
+| 14 | React DnD content reordering | In Progress | Browser-local ordering and accessible controls pass automated tests. Native drop passed in an isolated Chromium grid. Full dashboard checks remain. |
+| 15 | Dark/light theme with persistence | In Progress | Dark, Light and System work across routes. Browser first-paint verification remains. |
 | 16 | Framer Motion animations | In Progress | Position transitions and reduced motion checked in an isolated Chromium grid. Full dashboard verification remains. |
 | 17 | Loading, error, empty and partial API failure states | In Progress | Reusable skeleton, error, empty, and image fallback components exist. Tests cover retry, the Favorites empty state, and image fallback. Dashboard tests cover partial results, disabled news and retries. |
 | 18 | Server-side API key management | In Progress | Server-only providers read keys on demand. Mock tests verify missing keys and sanitized failures. Route redaction tested. Review deployment logging before release. |
@@ -119,11 +143,11 @@ Phase 3E passed lint, type checking, 131 tests across seven files and Git whites
 
 ## Phase 4A preferences
 
-[Settings and Redux defaults](../README.md#phase-4a-settings) cover session-only editing. All three content types start enabled. Both the controls and reducer preserve at least one. The seven interests start selected and can all be cleared to skip interest boosts while retaining feed content. The headline selector shares the server’s accepted NewsAPI categories and defaults to technology.
+[Settings and Redux defaults](../README.md#phase-4a-settings) cover preference editing. All three content types start enabled. Both the controls and reducer preserve at least one. The seven interests start selected and can all be cleared to skip interest boosts while retaining feed content. The headline selector shares the server’s accepted NewsAPI categories and defaults to technology.
 
-Dark is the initial theme. Light and Dark apply immediately, and System listens for device changes until deselected or unmounted. Reset defaults restores every preference including Dark without clearing RTK Query data. Navigation retains choices under the same provider. Refresh starts over.
+Dark is the initial theme. Light and Dark apply immediately, and System listens for device changes until deselected or unmounted. Reset defaults restores every preference including Dark without clearing RTK Query data. Navigation retains choices under the same provider.
 
-The developer verified a clean Phase 4A production build. Phase 5 will add persistence.
+The developer verified a clean Phase 4A production build.
 
 ## Phase 4B personalized feed
 
@@ -133,7 +157,7 @@ Canonical `sources` and `interests` lists extend All content requests, RTK cache
 
 Selected social category (+50), matching tags (+30) and whole-word or phrase matches in title, description or profile descriptor (+20) count once per signal. All 60 simulated posts rank before pagination. Remote results rank within each fetched page using available signals. Stable ties, source rotation and first-ID-wins appends preserve diversity and prior cards. Keyword ambiguity and shifting upstream pages limit precision. No history tracking or global ranking is implied.
 
-Persistence, browser checks and full assignment verification remain open.
+Browser checks and full assignment verification remain open.
 
 Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. Build verification was tracked separately at this milestone.
 
@@ -149,13 +173,13 @@ At this milestone, outstanding work included the external clean build, browser a
 
 Phase 4C passed ESLint, TypeScript, all 178 tests across nine files (162 existing and 16 new), and Git whitespace checks. External requests were mocked. Build verification was tracked separately at this milestone.
 
-## Phase 4D session bookmarks
+## Phase 4D bookmarks
 
-The existing Redux store adds a sorted entity adapter under `favorites`. Its ordered `ids` reference `entities[id]` entries containing the full normalized `item` snapshot and ISO `savedAt`. Stable IDs prevent duplicates. Save time sorts descending with ascending ID for ties. Snapshots survive query eviction, navigation and preference resets without refetching provider data. Refresh clears them until Phase 5 persistence.
+The existing Redux store adds a sorted entity adapter under `favorites`. Its ordered `ids` reference `entities[id]` entries containing the full normalized `item` snapshot and ISO `savedAt`. Stable IDs prevent duplicates. Save time sorts descending with ascending ID for ties. Snapshots survive query eviction, navigation and preference resets without refetching provider data.
 
 Featured and standard news, movies and simulated social cards share a keyboard-operable pressed bookmark button across feed, search, Trending and Favorites. Saved samples remain labeled. Both navigation layouts show the total. Favorites filters independently by All, News, Movies or Social, announces matching counts and focuses the collection heading after removal. Separate empty states offer a return to the personalized feed or a filter reset.
 
-Persistence, browser and Playwright verification, CI, attribution, deployment, demo and final assignment review remain outstanding.
+Browser and Playwright verification, CI, attribution, deployment, demo and final assignment review remain outstanding.
 
 Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and seven new) and Git whitespace checks. HTTP responses were mocked. Build verification was tracked separately at this milestone.
 

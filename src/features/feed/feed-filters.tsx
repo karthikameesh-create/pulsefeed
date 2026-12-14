@@ -9,6 +9,7 @@ import type { ContentItem } from "@/types/content";
 import { ContentCard } from "@/components/content/content-card";
 import { contentApi, type FeedPage } from "@/services/content-api";
 import Link from "next/link";
+import { usePersistenceReady } from "../persistence/persistence-controller";
 import { useAppSelector } from "@/store/hooks";
 import { selectEnabledContentTypes, selectPreferredNewsCategory, selectSelectedInterests } from "../preferences/preferences-slice";
 import { FeedGrid } from "../ordering/feed-grid";
@@ -61,6 +62,7 @@ function collect(pages: FeedPage[] = []) {
 }
 
 export function FeedFilters() {
+  const ready = usePersistenceReady();
   const q = useAppSelector(state => state.search);
   const feedFilter = useState<Filter>("all");
   const searchFilter = useState<Filter>("all");
@@ -68,7 +70,7 @@ export function FeedFilters() {
   const category = useAppSelector(selectPreferredNewsCategory);
   const enabled = useAppSelector(selectEnabledContentTypes);
   const interests = useAppSelector(selectSelectedInterests);
-  const args = q ? skipToken : feedArgs(filter, category, enabled, interests);
+  const args = q || !ready ? skipToken : feedArgs(filter, category, enabled, interests);
   const feed = contentApi.useGetFeedInfiniteQuery(args);
   const context = args === skipToken ? null : orderKey(args);
   const [editing, setEditing] = useState<string | null>(null);

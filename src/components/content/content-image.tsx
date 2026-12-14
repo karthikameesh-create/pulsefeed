@@ -1,6 +1,7 @@
 "use client";
 
 import { Film, Newspaper } from "lucide-react";
+import { isPoster, localArt } from "./image-policy";
 import Image from "next/image";
 import { useState } from "react";
 
@@ -12,13 +13,6 @@ export function ImageFallback({ kind }: { kind: "news" | "movie" }) {
       <Icon size={30} strokeWidth={1.35} />
     </span>
   );
-}
-
-const localArt = /^\/art\/(night-train|city-block|after-the-tide|paper-orbit|repair-cafe)\.svg$/;
-const posterPrefix = "https://image.tmdb.org/t/p/w500/";
-
-function isPoster(src: string) {
-  return src.startsWith(posterPrefix) && /^[\w-]+\.(jpg|jpeg|png|webp)$/i.test(src.slice(posterPrefix.length));
 }
 
 export function NewsArt({ src, featured }: { src?: string; featured: boolean }) {

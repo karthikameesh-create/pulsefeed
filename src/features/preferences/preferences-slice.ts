@@ -1,17 +1,18 @@
+import { restoreSnapshot } from "../persistence/restore";
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { socialCategories, type ContentItem, type NewsCategory, type SocialCategory } from "@/types/content";
 
 export type Theme = "light" | "dark" | "system";
 type ContentType = ContentItem["type"];
 
-interface PreferencesState {
+export interface PreferencesState {
   theme: Theme;
   enabledContentTypes: ContentType[];
   selectedInterests: SocialCategory[];
   preferredNewsCategory: NewsCategory;
 }
 
-const initialState: PreferencesState = {
+export const initialState: PreferencesState = {
   theme: "dark",
   enabledContentTypes: ["news", "movie", "social"],
   selectedInterests: [...socialCategories],
@@ -21,6 +22,11 @@ const initialState: PreferencesState = {
 const preferencesSlice = createSlice({
   name: "preferences",
   initialState,
+  extraReducers: builder => {
+    builder.addCase(restoreSnapshot, (state, { payload }) => {
+      return payload.preferences;
+    });
+  },
   reducers: {
     setTheme(state, action: PayloadAction<Theme>) {
       state.theme = action.payload;

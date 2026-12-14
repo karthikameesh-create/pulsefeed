@@ -7,15 +7,19 @@ import { ContentCard } from "@/components/content/content-card";
 import { ContentFilters, type Filter } from "@/components/content/content-filters";
 import { EmptyState } from "@/components/content/content-states";
 import { submitSearch } from "@/features/search/search-state";
+import { usePersistenceReady } from "../persistence/persistence-controller";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectFavoriteCount, selectFavoritesByType } from "./favorites-slice";
 
 export function FavoritesCollection() {
+  const ready = usePersistenceReady();
   const dispatch = useAppDispatch();
   const [filter, setFilter] = useState<Filter>("all");
   const total = useAppSelector(selectFavoriteCount);
   const entries = useAppSelector(state => selectFavoritesByType(state, filter));
   const heading = useRef<HTMLHeadingElement>(null);
+
+  if (!ready) return <p role="status">Loading favorites…</p>;
 
   return (
     <section aria-labelledby="saved-items">

@@ -1,3 +1,4 @@
+import { restoreSnapshot } from "../persistence/restore";
 import { createEntityAdapter, createSelector, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { ContentItem } from "@/types/content";
 
@@ -21,6 +22,11 @@ function prepare(item: ContentItem) {
 const favoritesSlice = createSlice({
   name: "favorites",
   initialState: adapter.getInitialState(),
+  extraReducers: builder => {
+    builder.addCase(restoreSnapshot, (state, { payload }) => {
+      adapter.setAll(state, payload.favorites);
+    });
+  },
   reducers: {
     addFavorite: {
       prepare,

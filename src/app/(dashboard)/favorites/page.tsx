@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Favorites" };
 export default function FavoritesPage() {
   return (
     <>
-      <PageIntro title="Favorites" description="Saved for this session, newest first. Refreshing clears your bookmarks." />
+      <PageIntro title="Favorites" description="Your bookmarked items, newest first." />
       <FavoritesCollection />
     </>
   );

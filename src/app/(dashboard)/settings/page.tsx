@@ -29,7 +29,7 @@ function PreferencePanel({ title, description, icon: Icon, children }: {
 export default function SettingsPage() {
   return (
     <>
-      <PageIntro title="Settings" description="Changes apply for this session and reset on refresh." />
+      <PageIntro title="Settings" description="Changes apply immediately in this browser." />
       <div className="settings-list">
         <PreferencePanel title="Preferred content types" description="Choose at least one source for All content. Individual tabs stay available for exploration." icon={Layers}>
           <ContentTypes />

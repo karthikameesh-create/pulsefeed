@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { renderToString } from "react-dom/server";
+import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -19,6 +21,7 @@ import { makeStore } from "@/store/store";
 import { ThemePreference } from "@/features/preferences/theme-preference";
 import { setPreferredNewsCategory, setTheme, toggleContentType, toggleInterest } from "@/features/preferences/preferences-slice";
 import { submitSearch } from "@/features/search/search-state";
+import { storageKey } from "@/features/persistence/storage";
 import { StoreProvider } from "@/store/store-provider";
 
 const { usePathname, push } = vi.hoisted(() => ({ push: vi.fn(), usePathname: vi.fn(() => "/") }));
@@ -82,6 +85,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.removeItem(storageKey);
   delete document.documentElement.dataset.theme;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -1241,4 +1245,52 @@ it("scopes handles and saved orders to the current view across filters and remou
   expect(cardTitles()).toEqual([movie.title, social.title]);
   expect(screen.queryByText("Done")).toBeNull();
   expect(api).toHaveBeenCalledTimes(2);
+});
+
+it("requests only the restored personalized feed under Strict Mode and restores the theme", async () => {
+  const raw = JSON.stringify({ version: 1, preferences: {
+    theme: "light", preferredNewsCategory: "science", selectedInterests: ["Technology and AI"],
+    enabledContentTypes: ["news", "social"],
+  } });
+  localStorage.setItem(storageKey, raw);
+  const writes = vi.spyOn(Storage.prototype, "setItem");
+  render(<StrictMode><StoreProvider><FeedPage /></StoreProvider></StrictMode>);
+  await screen.findAllByRole("article");
+  expect(api).toHaveBeenCalledOnce();
+  expect(Object.fromEntries(new URL(api.mock.calls[0][0].url).searchParams)).toEqual({
+    type: "all", category: "science", sources: "news,social", interests: "technology",
+  });
+  expect(document.documentElement.dataset.theme).toBe("light");
+  expect(writes).not.toHaveBeenCalled();
+});
+
+it("restores and removes a bookmark across provider remounts without network requests", () => {
+  const item = sampleFeed[0];
+  const first = render(<StoreProvider><ContentCard item={item} /></StoreProvider>);
+  fireEvent.click(bookmark(item.title));
+  first.unmount();
+  const second = render(<StoreProvider><FavoritesPage /></StoreProvider>);
+  fireEvent.click(bookmark(item.title));
+  second.unmount();
+  render(<StoreProvider><FavoritesPage /></StoreProvider>);
+  expect(screen.getByText("No favorites yet")).toBeVisible();
+  expect(api).not.toHaveBeenCalled();
+});
+
+it("shows a nonblocking warning and starts the default feed when storage is blocked", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error(); });
+  renderFeed();
+  await screen.findAllByRole("article");
+  expect(screen.getByText(/Browser saving is unavailable/)).toBeVisible();
+  expect(api).toHaveBeenCalledOnce();
+  fireEvent.click(bookmark(sampleFeed[0].title));
+  expect(bookmark(sampleFeed[0].title)).toHaveAttribute("aria-pressed", "true");
+});
+
+it("renders a deterministic Favorites placeholder on the server without touching storage", () => {
+  const read = vi.spyOn(Storage.prototype, "getItem");
+  const html = renderToString(<StoreProvider><FavoritesPage /></StoreProvider>);
+  expect(html).toContain("Loading favorites");
+  expect(html).not.toContain("No favorites yet");
+  expect(read).not.toHaveBeenCalled();
 });
