@@ -8,13 +8,21 @@ Built by Ameesh Karthik for the Software Development Engineer internship assignm
 
 **Customize order** applies to loaded For You cards in All, News, Movies and Social. A leading news story in the original unique results stays featured outside the grid. Search keeps relevance order, Trending keeps provider rankings and Favorites stays newest first.
 
-Drag a handle to another card to take its position, or use the labeled Move earlier and Move later buttons with a keyboard or touch. The buttons retain focus on the moved card and a polite live region announces its new position. **Done** closes the controls. **Reset order** restores recommendations for this view alone. React DnD 16.0.1 uses the HTML5 backend only during customization. Native touch dragging and keyboard dragging are unsupported.
+Drag a handle to another card to take its position, or use the labeled Move earlier and Move later buttons with a keyboard or touch. The buttons retain focus on the moved card and a polite live region announces its new position. **Done** closes the controls. **Reset order** restores recommendations for this view alone. React DnD 16.0.1 uses the HTML5 backend for customization. Native touch dragging and keyboard dragging are unsupported.
 
 The Redux `ordering.orders` map stores stable ID lists for up to 24 views, evicting the least recently edited view first. Keys use canonical `feedArgs` fields (filter, effective news category, sources and interests). Theme and cursors are excluded. Navigation restores saved orders within the store session. Refresh clears them. Above 2,000 ordinary cards, editing pauses and every card remains visible.
 
 The grid reads deduplicated pages without changing RTK Query. It skips unavailable saved IDs and appends unsaved cards in provider order. A valid drop or button press resolves current IDs and commits once. Hover and cancellation write nothing. Manual Load more and retries remain available during customization. Automatic loading resumes after Done with a fresh scroll and the existing pagination guards.
 
-Phase 5A passed 225 tests across 13 files with mocked HTTP, including React DnD TestBackend simulations. ESLint and TypeScript passed. Turbopack could not bind a port while processing CSS in the sandbox (OS error 1). External production build validation, real pointer and responsive checks, Phase 5C browser persistence, Framer Motion, Playwright E2E, GitHub Actions CI and real-browser accessibility verification remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
+## Phase 5B motion and card layout
+
+Framer Motion 15.0.2 animates changes to the saved ID list with a 270 ms position transition. Each keyed list item stays mounted across Customize, Done and Reset. React DnD registers the handle, row preview and drop target only while editing. Hover changes the outline without moving cards. The grid leaves the pagination button outside the animation.
+
+New articles enter over 200 ms with a 4 px rise and a slight fade. Button colors and the bookmark icon respond over 140 ms. Reduced motion disables these effects and makes subsequent order changes immediate, including after a system preference change. Cards stretch within each row and align metadata without clipping headlines or posts.
+
+All 227 tests across 13 files passed, along with ESLint and TypeScript. An isolated Chromium grid with fixture data showed native drag highlighting, drop and reset transitions, keyboard focus with reduced motion, and no horizontal overflow at 320, 390, 768 and 1300 px. The full dashboard still needs browser and assistive technology checks. Repeat drag, cancel, keyboard moves, reset and Load more in both themes with reduced motion on and off. Verify focus, announcements, stable posters and request counts.
+
+The Phase 5A external production build passed. Phase 5B needs an external `npm run build` because Turbopack could not bind the CSS worker port here. Phase 5C persistence, Playwright E2E and GitHub Actions CI remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
 
 ## Stack
 
@@ -275,7 +283,7 @@ Favorites reads directly from Redux. The All, News, Movies and Social filters ar
 
 The native bookmark button supports Enter and Space, a visible focus ring, outlined and filled icons and an accessible pressed state. Removing a card in Favorites returns focus to Saved items. The count announces filter changes. The empty collection’s return link clears a submitted search to show the personalized feed.
 
-Refreshing clears the collection. Persistence is planned for Phase 5. Motion, browser and end-to-end checks, CI, attribution, deployment, the demo and assignment review remain open.
+Refreshing clears the collection. Persistence is planned for Phase 5. Browser and end-to-end checks, CI, attribution, deployment, the demo and assignment review remain open.
 
 Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and seven new) and Git whitespace checks. HTTP responses were mocked. Build verification was tracked separately at this milestone.
 

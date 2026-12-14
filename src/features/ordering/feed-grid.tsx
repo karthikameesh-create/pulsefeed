@@ -1,15 +1,26 @@
 "use client";
 
 import { Check, ListOrdered, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
-import { ContentCard } from "@/components/content/content-card";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import type { ContentItem } from "@/types/content";
 import { moveCard, orderedItems, type DragCard } from "./order";
 import { maxOrderSize, resetOrder, selectOrder, setOrder } from "./ordering-slice";
 import { ReorderableContentCard } from "./reorderable-content-card";
+
+const preference = "(prefers-reduced-motion: reduce)";
+
+function subscribeMotion(update: () => void) {
+  const media = window.matchMedia(preference);
+  media.addEventListener("change", update);
+  return () => media.removeEventListener("change", update);
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia(preference).matches;
+}
 
 export function FeedGrid({ items, context, editing, toggle }: {
   items: ContentItem[];
@@ -17,6 +28,7 @@ export function FeedGrid({ items, context, editing, toggle }: {
   editing: boolean;
   toggle: () => void;
 }) {
+  const reduced = useSyncExternalStore(subscribeMotion, prefersReducedMotion, () => true);
   const dispatch = useAppDispatch();
   const saved = useAppSelector(state => selectOrder(state, context));
   const [announcement, announce] = useState("");
@@ -56,19 +68,15 @@ export function FeedGrid({ items, context, editing, toggle }: {
       )}
       {limited && <p className="mb-3 text-sm text-muted">Reordering pauses above {maxOrderSize} loaded cards. All cards remain visible.</p>}
       <p className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
-      {editing && !limited ? (
-        <DndProvider backend={HTML5Backend}>
-          <ul className="content-grid">
-            {cards.map((item, index) => (
-              <ReorderableContentCard key={item.id} items={cards} index={index} context={context} move={move} />
-            ))}
-          </ul>
-        </DndProvider>
-      ) : (
+      <DndProvider backend={HTML5Backend}>
         <ul className="content-grid">
-          {cards.map(item => <li key={item.id}><ContentCard item={item} /></li>)}
+          {cards.map((item, index) => (
+            <ReorderableContentCard key={item.id} items={cards} index={index}
+              context={context} move={move} editing={editing && !limited}
+              order={saved ?? null} reduced={reduced} />
+          ))}
         </ul>
-      )}
+      </DndProvider>
     </>
   );
 }

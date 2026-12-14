@@ -21,7 +21,7 @@ function setup() {
       <DndProvider backend={TestBackend} options={options}>
         <ul>
           {items.map((item, index) => (
-            <ReorderableContentCard key={item.id} items={items} context={context} index={index} move={move} />
+            <ReorderableContentCard editing reduced={false} order={null} key={item.id} items={items} context={context} index={index} move={move} />
           ))}
         </ul>
       </DndProvider>
@@ -34,7 +34,7 @@ function setup() {
     move, items,
     changeContext: () => rerender(view("news")),
     hover(index: number) {
-      const target = container.querySelectorAll("li[data-target-id]")[index].getAttribute("data-target-id")!;
+      const target = container.querySelectorAll("[data-target-id]")[index].getAttribute("data-target-id")!;
       act(() => backend.simulateHover([target]));
     },
     finish(drop = true) {

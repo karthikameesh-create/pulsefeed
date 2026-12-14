@@ -1125,6 +1125,45 @@ function cardTitles() {
   return screen.getAllByRole("heading", { level: 3 }).map(heading => heading.textContent);
 }
 
+it("keeps the same card and failed poster through customization, moves and reset", async () => {
+  const movie = sampleFeed[2];
+  api.mockResolvedValueOnce(page([movie, social]));
+  dashboard();
+  const poster = await screen.findByAltText(`Poster for ${movie.title}`);
+  const article = poster.closest("article");
+  fireEvent.error(poster);
+  fireEvent.click(screen.getByText("Customize order"));
+  fireEvent.click(screen.getByLabelText(`Move later: ${movie.title}`));
+  expect(bookmark(movie.title).closest("article")).toBe(article);
+  fireEvent.click(screen.getByText("Done"));
+  fireEvent.click(screen.getByText("Reset order"));
+  expect(bookmark(movie.title).closest("article")).toBe(article);
+  expect(article?.querySelector(".image-fallback")).toBeInTheDocument();
+  expect(api).toHaveBeenCalledOnce();
+});
+
+it("keeps keyboard movement and focus when motion preferences change", async () => {
+  const media = new EventTarget();
+  const preference = Object.assign(media, { matches: false });
+  const original = window.matchMedia;
+  vi.stubGlobal("matchMedia", (query: string) =>
+    query === "(prefers-reduced-motion: reduce)" ? preference : original(query));
+  const remove = vi.spyOn(media, "removeEventListener");
+  api.mockResolvedValueOnce(page([social, second]));
+  const view = dashboard();
+  fireEvent.click(await screen.findByText("Customize order"));
+  act(() => {
+    preference.matches = true;
+    media.dispatchEvent(new Event("change"));
+  });
+  screen.getByLabelText(`Move later: ${social.title}`).focus();
+  await userEvent.setup().keyboard("{Enter}");
+  expect(cardTitles()).toEqual([second.title, social.title]);
+  expect(screen.getByLabelText(`Move earlier: ${social.title}`)).toHaveFocus();
+  view.unmount();
+  expect(remove).toHaveBeenCalledWith("change", expect.any(Function));
+});
+
 it("moves ordinary cards by keyboard, keeps focus and bookmarks, then restores recommendations", async () => {
   const user = userEvent.setup();
   const store = makeStore();
@@ -1167,10 +1206,12 @@ it("pauses automatic loading while editing, appends unique cards and restores or
   fireEvent.scroll(window);
   fireEvent.click(screen.getByText("Customize order"));
   fireEvent.click(screen.getByLabelText(`Move earlier: ${movie.title}`));
+  const existing = bookmark(movie.title);
   act(() => observers[0].intersect());
   expect(api).toHaveBeenCalledOnce();
   fireEvent.click(loadMore());
   await screen.findByText(second.title);
+  expect(bookmark(movie.title)).toBe(existing);
   expect(cardTitles()).toEqual([movie.title, social.title, second.title]);
   submit("train");
   await screen.findByText("2 results loaded");
