@@ -15,6 +15,8 @@ import { sampleFeed, sampleTrending } from "@/features/feed/fixtures";
 import { Provider } from "react-redux";
 import { contentApi } from "@/services/content-api";
 import { makeStore } from "@/store/store";
+import { ThemePreference } from "@/features/preferences/theme-preference";
+import { setPreferredNewsCategory, setTheme, toggleContentType, toggleInterest } from "@/features/preferences/preferences-slice";
 import { StoreProvider } from "@/store/store-provider";
 
 const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn(() => "/") }));
@@ -70,6 +72,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  delete document.documentElement.dataset.theme;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -179,13 +182,99 @@ it("explains future saving and links back to the feed", () => {
   expect(screen.getByRole("link", { name: "Back to your feed" })).toHaveAttribute("href", "/");
 });
 
-it("shows the Redux theme preference without editable settings", () => {
+it("shows accessible Settings controls with Redux defaults", () => {
   render(<StoreProvider><SettingsPage /></StoreProvider>);
-
   expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
-  expect(screen.getByText("Current theme preference")).toBeVisible();
-  expect(screen.getByText("Dark")).toBeVisible();
-  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  for (const name of ["News", "Movies", "Social"]) {
+    expect(screen.getByRole("checkbox", { name })).toBeChecked();
+  }
+  expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(7);
+  expect(screen.getByRole("status")).toHaveTextContent("7 of 7 selected");
+  expect(screen.getByRole("combobox", { name: "Preferred headline category" })).toHaveValue("technology");
+  expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+  expect(screen.getByRole("button", { name: "Reset defaults" })).toBeEnabled();
+});
+
+it("keeps one content type enabled and restores access when another is checked", async () => {
+  const user = userEvent.setup();
+  const store = makeStore();
+  render(<Provider store={store}><SettingsPage /></Provider>);
+  const social = screen.getByRole("checkbox", { name: "Social" });
+  const news = screen.getByRole("checkbox", { name: "News" });
+  await user.click(news);
+  await user.click(screen.getByRole("checkbox", { name: "Movies" }));
+  expect(social).toBeDisabled();
+  expect(social).toHaveAccessibleDescription(/Required until another/);
+  await user.click(social);
+  expect(store.getState().preferences.enabledContentTypes).toEqual(["social"]);
+  await user.click(news);
+  expect(social).toBeEnabled();
+  expect(api).not.toHaveBeenCalled();
+});
+
+it("updates interests by keyboard and retains choices across a Settings remount without fetching", async () => {
+  const user = userEvent.setup();
+  const store = makeStore();
+  const view = (visible: boolean) => <Provider store={store}>{visible && <SettingsPage />}</Provider>;
+  const { rerender } = render(view(true));
+  const name = "Programming and Development";
+  screen.getByRole("button", { name }).focus();
+  await user.keyboard(" ");
+  expect(screen.getByRole("status")).toHaveTextContent("6 of 7 selected");
+  expect(store.getState().preferences.selectedInterests).not.toContain(name);
+  await user.selectOptions(screen.getByRole("combobox"), "science");
+  expect(store.getState().preferences.preferredNewsCategory).toBe("science");
+  rerender(view(false));
+  rerender(view(true));
+  expect(screen.getByRole("button", { name, pressed: false })).toBeVisible();
+  expect(screen.getByRole("combobox")).toHaveValue("science");
+  for (const chip of screen.getAllByRole("button", { pressed: true })) await user.click(chip);
+  expect(screen.getByRole("status")).toHaveTextContent("0 of 7 selected");
+  expect(store.getState().preferences.selectedInterests).toEqual([]);
+  expect(api).not.toHaveBeenCalled();
+});
+
+it("applies theme changes globally and resets every preference without fetching", async () => {
+  const store = makeStore();
+  const defaults = store.getState().preferences;
+  const user = userEvent.setup();
+  render(<Provider store={store}><ThemePreference /><SettingsPage /></Provider>);
+  await user.click(screen.getByRole("radio", { name: "Light" }));
+  expect(store.getState().preferences.theme).toBe("light");
+  expect(document.documentElement.dataset.theme).toBe("light");
+  await user.click(screen.getByRole("checkbox", { name: "Movies" }));
+  await user.click(screen.getByRole("button", { name: "Lifestyle and Design" }));
+  await user.selectOptions(screen.getByRole("combobox"), "sports");
+  await user.click(screen.getByRole("button", { name: "Reset defaults" }));
+  expect(store.getState().preferences).toEqual(defaults);
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+  expect(api).not.toHaveBeenCalled();
+});
+
+it("tracks system changes beyond Settings and cleans up on explicit selection and unmount", async () => {
+  const user = userEvent.setup();
+  const scheme = Object.assign(new EventTarget(), { matches: false });
+  const remove = vi.spyOn(scheme, "removeEventListener");
+  vi.stubGlobal("matchMedia", vi.fn(() => scheme));
+  const { rerender, unmount } = render(<StoreProvider><SettingsPage /></StoreProvider>);
+  await user.click(screen.getByRole("radio", { name: "System" }));
+  expect(window.matchMedia).toHaveBeenCalledWith("(prefers-color-scheme: dark)");
+  expect(document.documentElement.dataset.theme).toBe("light");
+  rerender(<StoreProvider><FavoritesPage /></StoreProvider>);
+  scheme.matches = true;
+  scheme.dispatchEvent(new Event("change"));
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  rerender(<StoreProvider><SettingsPage /></StoreProvider>);
+  expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  expect(remove).toHaveBeenCalledOnce();
+  scheme.matches = false;
+  scheme.dispatchEvent(new Event("change"));
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  await user.click(screen.getByRole("radio", { name: "System" }));
+  unmount();
+  expect(remove).toHaveBeenCalledTimes(2);
 });
 
 it("uses decorative fallback artwork for absent and failed images", () => {
@@ -590,4 +679,62 @@ it("labels simulated social content and exposes engagement as text only", () => 
   expect(stats.map(item => item.textContent)).toEqual(["84 likes", "12 comments", "0 shares"]);
   expect(screen.queryByRole("button")).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("isolates preference pages, retries with their cursor and permits excluded News exploration", async () => {
+  const movie = sampleFeed.find(item => item.type === "movie")!;
+  const store = makeStore();
+  const pending = Promise.withResolvers<Response>();
+  api.mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce(page([social], "personal", { status: "partial", providers: {
+      newsapi: { status: "excluded" }, tmdb: { status: "failed", error: "timeout" }, social: { status: "success" },
+    } }))
+    .mockResolvedValueOnce(page([movie, social]))
+    .mockResolvedValueOnce(page([first]));
+  render(<Provider store={store}><FeedPage /></Provider>);
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(1));
+  act(() => {
+    store.dispatch(toggleContentType("news"));
+    store.dispatch(toggleInterest("Technology and AI"));
+  });
+  await screen.findByText(social.title);
+  expect(screen.getByRole("alert")).not.toHaveTextContent("News");
+  const params = new URL(api.mock.calls[1][0].url).searchParams;
+  expect(params.get("sources")).toBe("movie,social");
+  expect(params.get("interests")).toBe("programming,career,movies,science,business,lifestyle");
+  pending.resolve(page([first]));
+  const select = contentApi.endpoints.getFeed.select({ type: "all", category: "technology" });
+  await waitFor(() => expect(select(store.getState()).data?.pages).toHaveLength(1));
+  expect(screen.queryByText(first.title)).toBeNull();
+  act(() => {
+    store.dispatch(setTheme("light"));
+    store.dispatch(setPreferredNewsCategory("sports"));
+  });
+  expect(api).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByText(retryMore));
+  await screen.findByText(movie.title);
+  params.set("cursor", "personal");
+  expect(new URL(api.mock.calls[2][0].url).searchParams.toString()).toBe(params.toString());
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "News" }));
+  await screen.findByText(first.title);
+  expect(new URL(api.mock.calls[3][0].url).search).toBe("?type=news&category=sports");
+  fireEvent.click(screen.getByText("All content"));
+  await screen.findByText(movie.title);
+  expect(api).toHaveBeenCalledTimes(4);
+});
+
+it("starts fresh for a changed headline category without flashing old cards", async () => {
+  const store = makeStore();
+  const pending = Promise.withResolvers<Response>();
+  api.mockResolvedValueOnce(page([first], "old")).mockReturnValueOnce(pending.promise);
+  render(<Provider store={store}><FeedPage /></Provider>);
+  await screen.findByText(first.title);
+  act(() => { store.dispatch(setPreferredNewsCategory("science")); });
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+  expect(screen.queryByText(first.title)).toBeNull();
+  expect(new URL(api.mock.calls[1][0].url).search).toBe("?type=all&category=science");
+  pending.resolve(page([second]));
+  await screen.findByText(second.title);
 });

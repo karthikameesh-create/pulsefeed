@@ -6,6 +6,10 @@ import { ContentError, ContentSkeleton, EmptyState } from "@/components/content/
 import type { ContentItem } from "@/types/content";
 import { ContentCard } from "@/components/content/content-card";
 import { contentApi, type FeedPage } from "@/services/content-api";
+import Link from "next/link";
+import { useAppSelector } from "@/store/hooks";
+import { selectEnabledContentTypes, selectPreferredNewsCategory, selectSelectedInterests } from "../preferences/preferences-slice";
+import { feedArgs } from "./preferences";
 import { z } from "zod";
 
 const filters = [
@@ -63,8 +67,11 @@ function collect(pages: FeedPage[] = []) {
 
 export function FeedFilters() {
   const [filter, setFilter] = useState<Filter>("all");
+  const category = useAppSelector(selectPreferredNewsCategory);
+  const enabled = useAppSelector(selectEnabledContentTypes);
+  const interests = useAppSelector(selectSelectedInterests);
   const { currentData, isFetching, error, refetch, fetchNextPage, hasNextPage } =
-    contentApi.useGetFeedInfiniteQuery({ type: filter, category: "technology" });
+    contentApi.useGetFeedInfiniteQuery(feedArgs(filter, category, enabled, interests));
   const pages = currentData?.pages;
   const last = pages?.at(-1);
   const { visible, added } = useMemo(() => collect(pages), [pages]);
@@ -118,6 +125,11 @@ export function FeedFilters() {
             : last ? `${visible.length} ${visible.length === 1 ? "item" : "items"}` : null}
         </p>
       </div>
+      {filter === "all" && (
+        <p className="mb-4 text-sm text-muted">
+          Personalized for you · <Link className="underline" href="/settings">Settings</Link>
+        </p>
+      )}
       {!last ? (
         error ? <ContentError description={message} onRetry={sources?.disabledOnly ? undefined : refetch} />
           : <div className="content-grid">{Array.from({ length: 6 }, (_, i) => <ContentSkeleton key={i} />)}</div>

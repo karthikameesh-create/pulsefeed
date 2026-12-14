@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Layers, ListFilter, Moon, Tags, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { PageIntro } from "@/components/dashboard/page-intro";
-import { ThemePreference } from "@/features/preferences/theme-preference";
+import { Appearance, ContentTypes, Interests, NewsPreference, ResetPreferences } from "@/features/preferences/settings-controls";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -29,14 +29,21 @@ function PreferencePanel({ title, description, icon: Icon, children }: {
 export default function SettingsPage() {
   return (
     <>
-      <PageIntro title="Settings" description="Preview the controls planned for your PulseFeed workspace." />
+      <PageIntro title="Settings" description="Changes apply for this session and reset on refresh." />
       <div className="settings-list">
-        <PreferencePanel title="Content interests" description="Coming soon · Choose topics to shape your feed." icon={Tags} />
-        <PreferencePanel title="Preferred content types" description="Coming soon · Set your default mix of news, movies, and social posts." icon={Layers} />
-        <PreferencePanel title="Appearance" description="Coming soon · Switch themes and save your choice." icon={Moon}>
-          <dl><ThemePreference /></dl>
+        <PreferencePanel title="Preferred content types" description="Choose at least one source for All content. Individual tabs stay available for exploration." icon={Layers}>
+          <ContentTypes />
         </PreferencePanel>
-        <PreferencePanel title="Feed preferences" description="Coming soon · Customize how your feed is organized." icon={ListFilter} />
+        <PreferencePanel title="Content interests" description="Prioritize topics and guide movie suggestions in All content. Select all or none for broad results." icon={Tags}>
+          <Interests />
+        </PreferencePanel>
+        <PreferencePanel title="News" description="Choose the headline category for All content and the News tab." icon={ListFilter}>
+          <NewsPreference />
+        </PreferencePanel>
+        <PreferencePanel title="Appearance" description="Switch themes immediately or follow your device with System." icon={Moon}>
+          <Appearance />
+        </PreferencePanel>
+        <ResetPreferences />
       </div>
     </>
   );

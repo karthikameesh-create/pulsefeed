@@ -15,7 +15,7 @@ export function createProviderCache(capacity = 128) {
     const running = pending.get(key);
     if (running) return running;
 
-    // Only validated keys can reach this map (70 news pages and 500 movie pages).
+    // Only validated keys can reach this map (70 news pages and 2,000 movie pages across four genre combinations).
     const task = Promise.resolve().then(load);
     pending.set(key, task);
     try {

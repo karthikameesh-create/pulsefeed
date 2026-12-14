@@ -9,22 +9,22 @@ This tracker reflects the available assignment summary. Cross-check it against t
 | 1 | Next.js, React, TypeScript and Tailwind CSS | Verified | Phase 1 production build verified the foundation. Phase 2 lint and type checking passed with the new App Router dashboard. |
 | 2 | Redux Toolkit and RTK Query | Verified | Type checking and tests cover isolated stores and base API registration. |
 | 3 | NewsAPI integration | In Progress | Server headlines provider tested with mocks. Feed route implemented. Dashboard connected. Developer verified ten live headlines through the route. |
-| 4 | TMDB integration | In Progress | Server popular movie provider tested with mocks. Feed route implemented. Dashboard connected. Live bearer verification remains blocked. |
+| 4 | TMDB integration | In Progress | Popular and genre discovery requests tested with mocks. Feed route implemented. Dashboard connected. Live bearer verification remains blocked. |
 | 5 | Mock social media API | In Progress | Deterministic simulated provider implemented separately from fixtures. Available via the feed route. |
-| 6 | Personalized unified content feed | In Progress | API filters and aggregated cards implemented. Personalization remains. |
+| 6 | Personalized unified content feed | In Progress | Preference-aware retrieval and deterministic ranking implemented. Browser verification remains. |
 | 7 | Responsive sidebar and header | In Progress | Shared shell, active links, skip link, and native modal navigation are implemented. Each route has a distinct document title for route announcements. jsdom tests cover drawer dismissal and focus transfer to the active desktop link at the breakpoint. Browser viewport and native keyboard checks remain. |
 | 8 | Trending section | Verified | The route renders a labeled editorial subset of six fixtures. Automated tests cover the heading and card count. |
 | 9 | Favorites section | In Progress | Tests cover the saved-content preview and return link. Saving, removal, and favorites state remain. |
-| 10 | Settings section | Verified | The preferences preview and read-only Redux theme are implemented. Tests cover the heading and theme display. Editing is tracked under configurable preferences. |
-| 11 | Configurable user preferences | In Progress | The settings screen previews planned content controls and reads the existing Redux theme preference. Editing and persistence remain. |
+| 10 | Settings section | Verified | Settings controls, keyboard interaction, reset and navigation within a session are covered by jsdom tests. Editing is tracked under configurable preferences. |
+| 11 | Configurable user preferences | In Progress | Redux editing and feed integration implemented. Persistence remains. |
 | 12 | Debounced cross-category search | Pending | The header presents a disabled search preview. Search and debounce behavior remain. |
 | 13 | Pagination or infinite scrolling | In Progress | Independent feed cursors tested. Incremental loading tested in jsdom. Browser checks remain. |
 | 14 | React DnD content reordering | Pending | Implement reordering. |
-| 15 | Dark/light theme with persistence | In Progress | Both palettes and dark-default state exist. Theme switching, system resolution, and persistence remain. |
+| 15 | Dark/light theme with persistence | In Progress | Dark, Light and System work across routes. Persistence remains for Phase 5. |
 | 16 | Framer Motion animations | Pending | Implement motion with reduced-motion support. |
 | 17 | Loading, error, empty and partial API failure states | In Progress | Reusable skeleton, error, empty, and image fallback components exist. Tests cover retry, the Favorites empty state, and image fallback. Dashboard tests cover partial results, disabled news and retries. |
 | 18 | Server-side API key management | In Progress | Server-only providers read keys on demand. Mock tests verify missing keys and sanitized failures. Route redaction tested. Review deployment logging before release. |
-| 19 | Unit and integration testing | Verified | Phase 3D.2 passes 128 tests across seven files, including the original provider and dashboard suites, covering the foundation, dashboard routes and navigation, fixture counts, unique IDs, Trending membership, filtering, content cards, preferences, and UI states. |
+| 19 | Unit and integration testing | Verified | Phase 4A passes 139 tests across seven files, including the original provider and dashboard suites, covering the foundation, dashboard routes and navigation, fixture counts, unique IDs, Trending membership, filtering, content cards, preferences, and UI states. |
 | 20 | Playwright E2E testing | Pending | Configure and run browser flows. |
 | 21 | GitHub Actions CI | Pending | Configure continuous integration. |
 | 22 | Vercel deployment | Pending | Deploy and verify the dashboard. |
@@ -40,7 +40,7 @@ This tracker reflects the available assignment summary. Cross-check it against t
 
 Manual checks succeeded for NewsAPI and TMDB v3 API-key authentication. Live provider verification remains open, including TMDB bearer authentication on the alternative network due to DNS failures on the original network. Missing `TMDB_READ_ACCESS_TOKEN` or `NEWS_API_KEY` affects only the corresponding provider. Keep both in server-only environment variables. NewsAPI Developer access is development-only. Resolve public deployment separately and complete TMDB attribution and approved logo requirements before release.
 
-Search and personalization remain outstanding.
+Search remains outstanding.
 
 ## Phase 3B evidence
 
@@ -66,7 +66,7 @@ Vitest passed 109 tests in seven files (70 prior and 39 new). Remote verificatio
 
 ## Phase 3C evidence
 
-- For You uses the existing RTK Query infinite endpoint cache keyed by type and technology. Inactive pages expire after 120 seconds. No polling or focus refetch runs. News and movies use provider results, social posts are simulated and Trending remains a labeled fixture preview.
+- For You uses the existing RTK Query infinite endpoint cache keyed by type, effective category and canonical source and interest selections. Inactive pages expire after 120 seconds. No polling or focus refetch runs. News and movies use provider results, social posts are simulated and Trending remains a labeled fixture preview.
 - The first request omits the cursor. Further pages require hasMore and an unused opaque nextCursor. The first occurrence per ID wins in page order. A fresh scroll and button intersection allow one automatic request after a successful page adds unique items. Pending, partial, failed, empty and duplicate-only pages block automatic requests. Manual continuation and same-page retry preserve prior cards. Partial warnings name unavailable sources. Disabled-only failures have no retry.
 - News uses local artwork only. Next accepts HTTPS TMDB posters under `image.tmdb.org/t/p/w500/` with one filename, no query and no redirects. The component validates raster filenames and falls back locally on rejection or failure.
 - Lint, type checking and 121 tests in seven files passed. Twelve new dashboard cases use isolated stores or image renders. Remote HTTP is mocked.
@@ -90,8 +90,28 @@ Use Tab and Enter or Space to activate Load more. Hold the response and check th
 
 ## Phase 3E simulated community content
 
-The local provider serves 60 posts from 18 fictional profiles across seven interest categories. Fixed IDs, ISO publication timestamps, primary categories, tags and deterministic simulated engagement support future personalization, search and trending. Social cards disclose the simulation and present likes, comments and shares as read-only statistics. Interactive social features remain deferred.
+The local provider serves 60 posts from 18 fictional profiles across seven interest categories. Fixed IDs, ISO publication timestamps, primary categories, tags and deterministic simulated engagement support personalization and future search and trending. Social cards disclose the simulation and present likes, comments and shares as read-only statistics. Interactive social features remain deferred.
 
 Six posts per default page yield ten pages with no continuation after page ten. The provider still accepts sizes 1–20. A full initial unified response contains 10 articles, 20 movies and six posts. Tests cover the [category distribution](../README.md#phase-3e-community-feed), profile consistency, cursor traversal, aggregation and accessible rendering.
 
-Phase 3E passed lint, type checking, 131 tests across seven files and Git whitespace checks. External browser verification and a clean production build remain pending for this phase. Earlier deployment limitations still apply.
+Phase 3E passed lint, type checking, 131 tests across seven files and Git whitespace checks. The developer verified a clean Phase 3E production build. External browser verification remains pending. Earlier deployment limitations still apply.
+
+## Phase 4A preferences
+
+[Settings and Redux defaults](../README.md#phase-4a-settings) cover session-only editing. All three content types start enabled. Both the controls and reducer preserve at least one. The seven interests start selected and can all be cleared to skip interest boosts while retaining feed content. The headline selector shares the server’s accepted NewsAPI categories and defaults to technology.
+
+Dark is the initial theme. Light and Dark apply immediately, and System listens for device changes until deselected or unmounted. Reset defaults restores every preference including Dark without clearing RTK Query data. Navigation retains choices under the same provider. Refresh starts over.
+
+The developer verified a clean Phase 4A production build. Phase 5 will add persistence.
+
+## Phase 4B personalized feed
+
+[Retrieval and scoring details](../README.md#phase-4b-personalized-feed) describe the existing Redux → RTK Query → feed route flow. All content requests enabled sources and the preferred NewsAPI category. News follows that category, Movies shows popular titles and Social keeps editorial order even when excluded from All content. NewsAPI Developer remains development-only.
+
+Canonical `sources` and `interests` lists extend All content requests, RTK cache keys and optional v1 cursor fields. Incompatible cursors return 400. Theme stays local. TMDB discovery uses Science Fiction (878) for technology and Documentary (99) for science or career/education, combining genres with OR. Mode and ordered genres separate cached pages. Unmapped selections use popular movies. All or zero interests preserve broad retrieval and order.
+
+Selected social category (+50), matching tags (+30) and whole-word or phrase matches in title, description or profile descriptor (+20) count once per signal. All 60 simulated posts rank before pagination. Remote results rank within each fetched page using available signals. Stable ties, source rotation and first-ID-wins appends preserve diversity and prior cards. Keyword ambiguity and shifting upstream pages limit precision. No history tracking or global ranking is implied.
+
+Cross-category search, Favorites, dynamic Trending, persistence, browser checks and full assignment verification remain open.
+
+Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. The developer will run the clean production build separately.

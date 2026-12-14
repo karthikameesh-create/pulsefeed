@@ -23,14 +23,21 @@ export interface MovieRecommendation extends ContentFields {
   rating?: number;
 }
 
-export type SocialCategory =
-  | "Technology and AI"
-  | "Programming and Development"
-  | "Career and Education"
-  | "Movies and Entertainment"
-  | "Science and Innovation"
-  | "Business and Startups"
-  | "Lifestyle and Design";
+export const socialCategories = [
+  "Technology and AI",
+  "Programming and Development",
+  "Career and Education",
+  "Movies and Entertainment",
+  "Science and Innovation",
+  "Business and Startups",
+  "Lifestyle and Design",
+] as const;
+export type SocialCategory = (typeof socialCategories)[number];
+
+export const newsCategories = [
+  "business", "entertainment", "general", "health", "science", "sports", "technology",
+] as const;
+export type NewsCategory = (typeof newsCategories)[number];
 
 export interface SocialMediaPost extends ContentFields {
   type: "social";

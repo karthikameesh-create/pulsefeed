@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getHeadlines } from "@/server/providers/news";
 import { getPopularMovies } from "@/server/providers/tmdb";
+import { relevance } from "@/server/feed/relevance";
 import { getSocialPosts } from "@/server/providers/social";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -335,4 +336,35 @@ it("rejects invalid social pagination", async () => {
   for (const params of [{ page: 0 }, { page: 1.5 }, { pageSize: -1 }, { pageSize: 21 }]) {
     expect(await getSocialPosts(params)).toMatchObject({ ok: false, error: "invalid_input" });
   }
+});
+
+it("discovers popular films in either mapped genre using native pages", async () => {
+  reply({ page: 2, total_pages: 4, total_results: 75, results: [{ id: 33, title: "Test" }] });
+  expect(await getPopularMovies({ page: 2, genres: [99, 878] })).toMatchObject({
+    items: [{ id: "tmdb:33" }], pagination: { nextPage: 3 },
+  });
+  const [url, init] = fetchMock.mock.calls[0];
+  expect(String(url)).toBe("https://api.themoviedb.org/3/discover/movie?language=en-US&page=2&with_genres=99%7C878&sort_by=popularity.desc");
+  expect(init?.headers).toMatchObject({ Authorization: "Bearer synthetic.payload.signature" });
+});
+
+it("ranks the complete community before slicing and retains all unique posts", async () => {
+  const scores: number[] = [];
+  const ids = new Set<string>();
+  for (let page = 1; page <= 10; page++) {
+    const result = await getSocialPosts({ interests: ["lifestyle"], page });
+    if (!result.ok) throw Error();
+    if (page === 1) expect(result.items.map(post => post.id)).toContain("social:swatches");
+    scores.push(...result.items.map(post => relevance(post, ["lifestyle"])));
+    result.items.forEach(item => ids.add(item.id));
+  }
+  expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  expect(ids.size).toBe(60);
+});
+
+it("rejects unsupported and duplicate movie genre filters before network access", async () => {
+  for (const genres of [[123456], [99, 99], []]) {
+    expect(await getPopularMovies({ genres })).toMatchObject({ error: "invalid_input" });
+  }
+  expect(fetchMock).not.toHaveBeenCalled();
 });

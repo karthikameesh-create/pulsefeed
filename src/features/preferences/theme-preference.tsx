@@ -1,16 +1,27 @@
 "use client";
 
+import { useEffect } from "react";
 import { useAppSelector } from "@/store/hooks";
-
-const labels = { dark: "Dark", light: "Light", system: "System" };
+import { selectTheme } from "./preferences-slice";
 
 export function ThemePreference() {
-  const theme = useAppSelector((state) => state.preferences.theme);
+  const theme = useAppSelector(selectTheme);
 
-  return (
-    <div className="theme-preference">
-      <dt>Current theme preference</dt>
-      <dd>{labels[theme]}</dd>
-    </div>
-  );
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme !== "system") {
+      root.dataset.theme = theme;
+      return;
+    }
+
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      root.dataset.theme = scheme.matches ? "dark" : "light";
+    };
+    apply();
+    scheme.addEventListener("change", apply);
+    return () => scheme.removeEventListener("change", apply);
+  }, [theme]);
+
+  return null;
 }

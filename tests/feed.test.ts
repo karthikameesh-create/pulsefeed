@@ -207,3 +207,58 @@ it("interleaves six local posts with full news and movie pages", async () => {
   expect(body.items).toHaveLength(36);
   expect(body.items.slice(0, 18).map(item => item.type)).toEqual(Array(6).fill(["news", "movie", "social"]).flat());
 });
+
+it.each([
+  "sources=", "sources=movie,movie", "sources=movies", "sources=news&sources=movie",
+  "interests=ai", "interests=science,", "interests=career,career", "interests=movies&interests=career",
+  "type=movie&sources=news", "type=social&interests=movies", "genres=99",
+])("rejects invalid preference query %s", async query => {
+  await request(query, 400);
+  for (const mock of [news, movies, social]) expect(mock).not.toHaveBeenCalled();
+});
+
+it("binds canonical preferences to continuation and skips excluded news", async () => {
+  const body = await request("sources=social,movie&interests=technology,science");
+  expect(body).toMatchObject({ status: "success", providers: { newsapi: { status: "excluded" } } });
+  if (body.status !== "success" || !body.nextCursor) throw Error();
+  const cursor = "&cursor=" + body.nextCursor;
+  await request("sources=movie,social&interests=science" + cursor, 400);
+  await request("sources=movie&interests=science,technology" + cursor, 400);
+  await request("sources=movie,social&interests=science,technology" + cursor);
+  expect(news).not.toHaveBeenCalled();
+  expect(movies.mock.calls).toEqual([[{ page: 1, genres: [99, 878] }], [{ page: 2, genres: [99, 878] }]]);
+  expect(social).toHaveBeenCalledExactlyOnceWith({ page: 1, interests: ["technology", "science"] });
+});
+
+it("shares only equivalent movie retrieval modes and genres", async () => {
+  for (const interests of ["", "business", "science", "career", "technology", "career,technology", "technology,science",
+    "technology,programming,career,movies,science,business,lifestyle"]) {
+    await request("sources=movie" + (interests && "&interests=" + interests));
+  }
+  expect(movies.mock.calls.map(([options]) => options)).toEqual([
+    { page: 1 }, { page: 1, genres: [99] }, { page: 1, genres: [878] }, { page: 1, genres: [99, 878] },
+  ]);
+  expect(news).not.toHaveBeenCalled();
+  expect(social).not.toHaveBeenCalled();
+});
+
+it("ranks each page independently of cached provider order and preserves source rotation", async () => {
+  news.mockResolvedValue({ ...headlines, items: [headlines.items[0], { ...headlines.items[1], title: "New film" }] });
+  const query = "sources=news,movie&category=sports";
+  const ranked = await request(query + "&interests=movies");
+  const broad = await request(query);
+  if (ranked.status === "error" || broad.status === "error") throw Error();
+  expect(ranked.items.map(item => item.id)).toEqual(["n2", "m1", "n1", "m2"]);
+  expect(broad.items.map(item => item.id)).toEqual(["n1", "m1", "n2", "m2"]);
+  expect(news).toHaveBeenCalledExactlyOnceWith({ category: "sports", pageSize: 10, page: 1 });
+  expect(social).not.toHaveBeenCalled();
+});
+
+it("round-trips long preference selections within the original cursor bound", async () => {
+  const query = "type=all&category=entertainment&sources=movie,social&interests=technology,programming,movies,science,business,lifestyle";
+  const body = await request(query);
+  if (body.status !== "success" || !body.nextCursor) throw Error();
+  expect(body.nextCursor.length).toBeLessThanOrEqual(256);
+  await request(query + "&cursor=" + body.nextCursor);
+  expect(movies).toHaveBeenLastCalledWith({ page: 2, genres: [99, 878] });
+});

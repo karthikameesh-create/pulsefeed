@@ -446,18 +446,30 @@ html:has(.mobile-drawer[open]) { overflow: hidden; }
 .preference-panel { padding: clamp(0.85rem, 3vw, 1.4rem); }
 .preference-heading { display: flex; gap: 0.8rem; align-items: flex-start; }
 .preference-heading p { margin-top: 0.2rem; }
-.theme-preference {
+.preference-option {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.35rem 1rem;
-  margin-top: 1rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 0.83rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--background);
+  font-size: 0.875rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.theme-preference dd { color: var(--foreground); font-weight: 600; }
+.preference-option svg { flex: none; color: var(--accent-soft); }
+.preference-option input { accent-color: var(--accent); width: 1rem; height: 1rem; }
+button.preference-option { border-radius: 1.5rem; }
+.preference-option:hover { border-color: var(--accent-soft); }
+.preference-option:has(:checked), .preference-option[aria-pressed="true"] {
+  border-color: var(--accent-soft);
+  background: color-mix(in oklab, var(--accent) 14%, var(--surface));
+}
+.preference-option:has(:disabled) { cursor: not-allowed; }
 
 .skeleton-card { display: grid; gap: 0.8rem; padding: 1rem; }
 .skeleton-card span { height: 0.8rem; border-radius: 0.4rem; background: var(--surface-elevated); }

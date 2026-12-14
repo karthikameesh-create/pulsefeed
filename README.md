@@ -41,7 +41,7 @@ The social feed and automated tests require no API credentials. For local provid
 | --- | --- |
 | `src/app` | Root layout, shared dashboard route group, metadata, and global design tokens |
 | `src/components` | Dashboard navigation, page layout, content cards, and reusable UI states |
-| `src/features` | Feed fixtures, local filter state, and Redux theme preferences |
+| `src/features` | Feed fixtures, local filter state, and Redux preferences and Settings controls |
 | `public/art` | Original SVG story illustrations and movie posters |
 | `src/store` | Store factory, client provider, and typed hooks |
 | `src/services` | Internal RTK Query API definition |
@@ -58,11 +58,11 @@ The social feed and automated tests require no API credentials. For local provid
 | `/` | API feed with content filters and cursor pagination |
 | `/trending` | Six editorial selections from preview fixtures |
 | `/favorites` | Saved-content preview with a link back to the feed |
-| `/settings` | Preference previews and a read-only Redux theme preference |
+| `/settings` | Content types, interests, headline category, appearance and reset controls |
 
 Trending is marked as sample content. The fixtures use the shared `ContentItem` union, stable IDs, fixed dates, and local artwork. Movie scores are illustrative. The Trending picks are editorially selected.
 
-Live search, saving, editable and persisted preferences, theme switching, drag-and-drop, and rule-based personalization are planned for later phases. See the [assignment requirements tracker](docs/requirements.md).
+Live search, saving, preference persistence, and drag-and-drop are planned for later phases. See the [assignment requirements tracker](docs/requirements.md).
 
 ## Phase 3A server providers
 
@@ -71,7 +71,7 @@ Server code can import the following functions from `src/server/providers`.
 | Module and function | Inputs and paging |
 | --- | --- |
 | `news.ts` · `getHeadlines` | Requests English-language headlines from NewsAPI v2 with a validated category (default technology). Results may include other languages. Page size 1–100, default 10. PulseFeed limits starting offsets to the first 100 results. IDs hash the original article URL. |
-| `tmdb.ts` · `getPopularMovies` | TMDB v3 popular movies in en-US. TMDB sets page size. Preserve reported total pages and results even when they exceed the [500-page limit](https://developer.themoviedb.org/docs/errors). IDs use movie numbers. |
+| `tmdb.ts` · `getPopularMovies` | TMDB v3 popular movies or genre discovery in en-US. TMDB sets page size. Preserve reported total pages and results even when they exceed the [500-page limit](https://developer.themoviedb.org/docs/errors). IDs use movie numbers. |
 | `social.ts` · `getSocialPosts` | 60 original simulated posts with fictional handles and fixed slug IDs. Pages 1–1000, size 1–20, default 6. Pages beyond the dataset return an empty list. |
 
 PulseFeed accepts NewsAPI requests when the zero-based starting offset `(page - 1) * pageSize` is below 100. This application safeguard does not imply a universal NewsAPI restriction. The final accepted request may extend beyond position 100. With a page size of 30, page 4 requests positions 91–120 and ends continuation. PulseFeed rejects page 5 locally.
@@ -96,7 +96,8 @@ Run `npm run dev`, then open [localhost:3000](http://localhost:3000) in a browse
 2. On the feed, select News, Movies, Social, and All content. Confirm requests match the selected filter and the count matches visible cards. Check Social loads six posts per page and stops after ten pages (60 unique posts). Switch away and back to verify cached pages. Block a continuation and retry after unblocking it.
 3. Test at widths of 1440, 1280, 1024, 768, 375, and 320 pixels. Check for horizontal scrolling, overlapping controls, and clipped titles. Confirm three, two, and one-column layouts at their respective widths.
 4. Below 1024 pixels, open the menu with the keyboard. Confirm focus starts on Close navigation, Tab stays within the drawer, and the background cannot be clicked. Press Escape, use the close button, and select a route in separate passes. Check that focus returns to the trigger after dismissal. Reopen the drawer and widen the viewport to desktop size. Confirm the drawer closes and the active sidebar link receives focus.
-5. Tab to the skip link and activate it. Check focus reaches the main landmark and the filters are keyboard-operable. Confirm search is disabled and the Favorites and Settings copy describes future behavior.
+5. Tab to the skip link and activate it. Check focus reaches the main landmark and the filters are keyboard-operable. Confirm search is disabled and Favorites describes future behavior.
+   In Settings, use the keyboard to leave one type enabled, clear interests and change the headline category. Check that labels wrap and no feed request starts. Try System while changing the device theme. Navigate away and back, then test Reset defaults and refresh.
 6. Block an illustrated card’s local image request in browser developer tools and reload. Confirm fallback artwork appears and the title and metadata remain available.
 
 ## Phase 3B unified feed
@@ -107,9 +108,11 @@ Run `npm run dev`, then open [localhost:3000](http://localhost:3000) in a browse
 | --- | --- |
 | `type` | `all` (default), `news`, `movie`, `social` |
 | `category` | `technology` (default), `business`, `entertainment`, `general`, `health`, `science`, `sports`. Only affects news results. Always validated and bound to the cursor. |
+| `sources` | All content only. Comma-separated subset of `news,movie,social`. Defaults to all. |
+| `interests` | All content only. Comma-separated subset of `technology,programming,career,movies,science,business,lifestyle`. Omission or the full set gives broad results. |
 | `cursor` | Previous `nextCursor` with the same effective filters. Omit to start. |
 
-Unknown, duplicate, empty or invalid parameters return HTTP 400 before provider calls. Clients cannot set page sizes. News uses 10 articles, TMDB controls its own size and social uses six posts. A full first page with 20 movies contains 36 items.
+Unknown, duplicate, empty or invalid parameters return HTTP 400 before provider calls. Lists reject duplicate entries. The serialized query is limited to 512 characters. Clients cannot set page sizes. News uses 10 articles, TMDB controls its own size and social uses six posts. A full first page with 20 movies contains 36 items.
 
 ### News policy and local checks
 
@@ -161,13 +164,13 @@ Example HTTP 200 when news fails, movies succeed with an empty final page and so
 
 Selected active providers run concurrently with independent exception handling. Each round takes one item from news, movies and social in that order, skipping missing positions. First occurrence of each ID wins within the response. The dashboard merges and deduplicates across pages because upstream lists can change.
 
-The version 1 cursor contains the effective type, category and three independent page numbers or nulls. It is canonical base64url JSON up to 256 characters, encoded without encryption or a signature. Treat it as opaque. Clients can construct valid states. The server checks structure, filters and page limits (news 1–10, TMDB 1–500, social 1–1000). Excluded providers must have null pages. Successful providers advance using their own next page. A final page reports success on receipt and exhausted on subsequent requests. Exhausted and excluded sources are skipped.
+The version 1 cursor contains the effective type, category, optional canonical sources and interests, and three independent page numbers or nulls. It is canonical base64url JSON up to 256 characters, encoded without encryption or a signature. Treat it as opaque. Clients can construct valid states. The server checks structure, filters and page limits (news 1–10, TMDB 1–500, social 1–1000). Excluded providers must have null pages. Successful providers advance using their own next page. A final page reports success on receipt and exhausted on subsequent requests. Exhausted and excluded sources are skipped.
 
 A partial response preserves failed pages for the next client request, including disabled news. No automatic retries occur. If only failures remain, the next request can return 503. All active providers failing yields `{"status":"error","error":"unavailable","hasMore":false,"nextCursor":null}` plus providers and newsMode. Retry the same input manually after recovery. All exhausted yields an empty 200 with no cursor. HTTP 400 and 500 use `{"status":"error","error":"invalid_request"}` and `{"status":"error","error":"internal"}` respectively.
 
 ### Cache and evidence
 
-One process-local FIFO cache holds up to 128 successful normalized remote pages. News expires after five minutes and TMDB after fifteen, measured from completion. Expired values are discarded on access or eviction. Keys include source, endpoint version, language, page and applicable category and size. Identical pending requests share a promise until settlement. The validated key space limits pending keys to 70 news and 500 movie requests. Social, failures and aggregate responses are uncached. Cold starts, separate workers, Vercel instances and regions can have independent caches.
+One process-local FIFO cache holds up to 128 successful normalized remote pages. News expires after five minutes and TMDB after fifteen, measured from completion. Expired values are discarded on access or eviction. Keys include source, endpoint version, language, page and applicable category and size. Identical pending requests share a promise until settlement. The validated key space limits pending keys to 70 news and 2,000 movie requests across four genre combinations. Social, failures and aggregate responses are uncached. Cold starts, separate workers, Vercel instances and regions can have independent caches.
 
 **Before public deployment**
 
@@ -177,7 +180,7 @@ Phase 3B passed 109 tests across seven files, including 70 existing tests and 39
 
 ## Phase 3C dashboard
 
-For You subscribes to `contentApi.useGetFeedInfiniteQuery` in the existing Redux store (`pulseFeedApi`). Only the active argument’s `currentData` renders. RTK Query keys pages by the selected type and fixed technology category, retains them for 120 seconds after the last subscriber leaves and restores them on return. There is no polling, focus refresh, automatic retry or second copy in Redux. This in-memory cache is independent of HTTP no-store and server provider caching.
+For You subscribes to `contentApi.useGetFeedInfiniteQuery` in the existing Redux store (`pulseFeedApi`). Only the active argument’s `currentData` renders. RTK Query keys pages by the selected type, effective headline category, sources and interests, retains them for 120 seconds after the last subscriber leaves and restores them on return. There is no polling, focus refresh, automatic retry or second copy in Redux. This in-memory cache is independent of HTTP no-store and server provider caching.
 
 The first GET omits the cursor. Load more passes through the exact next cursor when hasMore is true and the cursor is present and unused. The grid preserves server and page order, keeping the first item per ID. Only a leading news article becomes featured. NewsAPI headlines and TMDB movies depend on provider availability. Social posts are simulated. Trending alone uses editorial preview fixtures.
 
@@ -199,6 +202,33 @@ Phase 3D.2 passed 128 tests across seven files with mocked HTTP. A fresh externa
 
 The server-only dataset contains 60 simulated posts from 18 fictional profiles. Each default page mixes interests. Technology and AI has 12 posts, Programming and Development and Career and Education have 10 each, Movies and Entertainment and Science and Innovation have eight each, and Business and Startups and Lifestyle and Design have six each.
 
-Fixed ISO timestamps, author identities, categories, tags and simulated likes, comments and shares are available for future personalization, search and trending. The counts are read-only. No social service, credentials or network requests are involved. Trending retains its separate preview fixtures.
+Fixed ISO timestamps, author identities, categories, tags and simulated likes, comments and shares are available for personalization and future search and trending. The counts are read-only. No social service, credentials or network requests are involved. Trending retains its separate preview fixtures.
 
-Lint, type checking, 131 tests across seven files and Git whitespace checks passed. The developer reported a clean Phase 3D.2 build and working providers in development. Phase 3E still needs an external clean production build and browser verification.
+Lint, type checking, 131 tests across seven files and Git whitespace checks passed. The developer reported a clean Phase 3D.2 build and working providers in development. The developer subsequently verified a clean Phase 3E build. Browser checks remain pending.
+
+## Phase 4A settings
+
+Settings updates the existing Redux `preferences` slice immediately. The root provider retains choices across dashboard navigation during the active session. Refreshing starts a new store with these defaults.
+
+| Field | Default | Behavior |
+| --- | --- | --- |
+| `enabledContentTypes` | `news`, `movie`, `social` | Checkboxes and the reducer keep at least one enabled. All content includes enabled sources. |
+| `selectedInterests` | All seven social categories | Toggle chips to change the count. All or none keeps the feed broad. |
+| `preferredNewsCategory` | `technology` | Choose business, entertainment, general, health, science, sports or technology from the same list used by NewsAPI request validation. |
+| `theme` | `dark` | Light and Dark apply across the app. System follows device color scheme changes while selected. |
+
+Reset defaults restores only these fields and applies Dark immediately. Cached feeds stay intact. Settings itself makes no feed requests. The active feed subscribes to the effective choices. Persistence is planned for Phase 5.
+
+## Phase 4B personalized feed
+
+**All content** is For You. Redux selectors supply the active sources, interests and headline category to the existing infinite query. For example, `/api/feed?type=all&category=science&sources=news,social&interests=science,programming` requests science headlines and local posts. Excluded sources receive no calls or failure warnings. The News tab still requests the preferred category, Movies opens the popular list and Social opens the original editorial order. All three remain accessible independently of Settings. NewsAPI still requires development mode and `FEED_NEWS_SOURCE=newsapi`.
+
+The client and route normalize lists in registry order. Clearing interests omits the parameter, as does selecting all seven. The client uses the default category when news is absent so changes to unrelated settings or theme cannot split the cache. The server binds every supplied category and both canonical lists to the unsigned v1 cursor. Broad cursors retain their previous encoding. Mismatched continuations return 400. Treat preferences in URLs and cursors as visible to request logs.
+
+- **Movies** use TMDB v3 `discover/movie` sorted by descending popularity. Technology and AI maps to Science Fiction (878). Science and Innovation and Career and Education map to Documentary (99) for science and educational material. Combined genres use OR (`99|878`). Other topics add no genre constraint. Broad selections and selections without a mapping use `movie/popular`. The remote cache separates mode and ordered genre IDs. News keys retain category isolation. Ranking runs on copies after cache lookup.
+- **Relevance** adds 50 for a selected primary social category, 30 for any matching tag and 20 for any matching title, description or social author descriptor. Each signal counts once across all selected topics. The maximum is 100. Matching uses a small case-insensitive English dictionary with word boundaries and phrases. News has category tags, movies currently have only text signals. All or no interests score zero. Ambiguous words can match and synonyms can be missed.
+- **Ordering** preserves source order on ties. The server sorts all 60 fictional social posts before slicing six per page, retaining unmatched posts. Remote ranking covers only each retrieved provider page. News, movies and social rotate one card per available source each round. Longer lists fill the tail. The client appends unique IDs without reranking earlier pages. Upstream lists may shift between requests.
+
+These rules use explicit session choices only. There is no behavioral history, collaborative filtering, AI inference or global upstream ranking. Cross-category search, Favorites, dynamic Trending and persistence remain pending.
+
+Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. The developer will run the clean production build separately.

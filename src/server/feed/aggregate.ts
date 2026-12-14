@@ -6,7 +6,10 @@ import { getHeadlines } from "../providers/news";
 import { getPopularMovies } from "../providers/tmdb";
 import { getSocialPosts } from "../providers/social";
 import { createProviderCache } from "./cache";
-import { encodeCursor, newsPageSize, type FeedRequest } from "./request";
+import { encodeCursor, includesSource, newsPageSize, type FeedRequest } from "./request";
+import { topicIds } from "@/features/feed/preferences";
+import { genresFor } from "../providers/options";
+import { ranked } from "./relevance";
 
 const cached = createProviderCache();
 
@@ -23,7 +26,10 @@ function interleave(groups: ContentItem[][]) {
 }
 
 export async function aggregateFeed(request: FeedRequest): Promise<FeedResponse> {
-  const { type, category } = request;
+  const { category } = request;
+  const selected = request.interests?.split(",");
+  const interests = topicIds.filter(id => selected?.includes(id));
+  const genres = genresFor(interests);
   const enabled = process.env.NODE_ENV === "development" && process.env.FEED_NEWS_SOURCE === "newsapi";
   const next = { ...request };
   const providers: Record<FeedProvider, ProviderStatus> = {
@@ -37,7 +43,7 @@ export async function aggregateFeed(request: FeedRequest): Promise<FeedResponse>
     filter: ContentItem["type"],
     load: (page: number) => Promise<ProviderResult<FeedProvider>>,
   ): Promise<ContentItem[]> {
-    if (type !== "all" && type !== filter) return [];
+    if (!includesSource(request, filter)) return [];
     const page = request[key];
     if (page === null) {
       providers[key] = { status: "exhausted" };
@@ -55,7 +61,7 @@ export async function aggregateFeed(request: FeedRequest): Promise<FeedResponse>
       }
       next[key] = result.pagination.nextPage;
       providers[key] = { status: "success" };
-      return result.items;
+      return interests.length && key !== "social" ? ranked<ContentItem>(result.items, interests) : result.items;
     } catch {
       providers[key] = { status: "failed", error: "unexpected" };
       return [];
@@ -68,9 +74,10 @@ export async function aggregateFeed(request: FeedRequest): Promise<FeedResponse>
       () => getHeadlines({ category, page, pageSize: newsPageSize }),
     )),
     run("tmdb", "movie", page => cached(
-      `tmdb:v3:popular:en-US:${page}`, () => getPopularMovies({ page }),
+      `tmdb:v3:${genres.length ? "discover:" + genres.join("|") : "popular"}:en-US:${page}`,
+      () => getPopularMovies(genres.length ? { page, genres } : { page }),
     )),
-    run("social", "social", page => getSocialPosts({ page })),
+    run("social", "social", page => getSocialPosts(interests.length ? { page, interests } : { page })),
   ]);
   const statuses = Object.values(providers).map(value => value.status);
   const failed = statuses.includes("failed");
