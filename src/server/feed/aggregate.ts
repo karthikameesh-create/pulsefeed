@@ -6,11 +6,12 @@ import { getHeadlines } from "../providers/news";
 import { getPopularMovies } from "../providers/tmdb";
 import { getSocialPosts } from "../providers/social";
 import { createProviderCache } from "./cache";
-import { encodeCursor, includesSource, newsPageSize, type FeedRequest } from "./request";
+import { encodeCursor, includesSource, newsPageSize, type FeedRequest, type SearchRequest } from "./request";
 import { topicIds } from "@/features/feed/preferences";
 import { genresFor } from "../providers/options";
 import { ranked } from "./relevance";
 
+const searchCache = createProviderCache(128, 60_000);
 const cached = createProviderCache();
 
 function interleave(groups: ContentItem[][]) {
@@ -25,9 +26,8 @@ function interleave(groups: ContentItem[][]) {
   return [...items.values()];
 }
 
-export async function aggregateFeed(request: FeedRequest): Promise<FeedResponse> {
-  const { category } = request;
-  const selected = request.interests?.split(",");
+export async function aggregateFeed(request: FeedRequest | SearchRequest): Promise<FeedResponse> {
+  const selected = request.v === 1 ? request.interests?.split(",") : undefined;
   const interests = topicIds.filter(id => selected?.includes(id));
   const genres = genresFor(interests);
   const enabled = process.env.NODE_ENV === "development" && process.env.FEED_NEWS_SOURCE === "newsapi";
@@ -68,10 +68,20 @@ export async function aggregateFeed(request: FeedRequest): Promise<FeedResponse>
     }
   }
 
-  const groups = await Promise.all([
+  const groups = request.v === 2 ? await Promise.all([
+    run("newsapi", "news", page => searchCache(
+      `newsapi:v2:everything:en:relevancy:${newsPageSize}:${page}:${request.q}`,
+      () => getHeadlines({ q: request.q, page, pageSize: newsPageSize }),
+    )),
+    run("tmdb", "movie", page => searchCache(
+      `tmdb:v3:search:en-US:adult=false:${page}:${request.q}`,
+      () => getPopularMovies({ q: request.q, page }),
+    )),
+    run("social", "social", page => getSocialPosts({ q: request.q, page })),
+  ]) : await Promise.all([
     run("newsapi", "news", page => cached(
-      `newsapi:v2:top-headlines:en:${category}:${page}:${newsPageSize}`,
-      () => getHeadlines({ category, page, pageSize: newsPageSize }),
+      `newsapi:v2:top-headlines:en:${request.category}:${page}:${newsPageSize}`,
+      () => getHeadlines({ category: request.category, page, pageSize: newsPageSize }),
     )),
     run("tmdb", "movie", page => cached(
       `tmdb:v3:${genres.length ? "discover:" + genres.join("|") : "popular"}:en-US:${page}`,
@@ -85,7 +95,8 @@ export async function aggregateFeed(request: FeedRequest): Promise<FeedResponse>
   if (failed && !statuses.includes("success")) {
     return { status: "error", error: "unavailable", newsMode, providers, hasMore: false, nextCursor: null };
   }
-  const continuation = next.newsapi || next.tmdb || next.social;
+  // A disabled provider alone cannot make progress.
+  const continuation = next.tmdb || next.social || (next.newsapi && (enabled || request.v === 1));
   return {
     status: failed ? "partial" : "success", newsMode, providers, items: interleave(groups),
     ...(continuation

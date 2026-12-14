@@ -1,3 +1,4 @@
+import { searchReducer } from "@/features/search/search-state";
 import { combineReducers, configureStore } from "@reduxjs/toolkit";
 import { preferencesReducer } from "@/features/preferences/preferences-slice";
 import { contentApi } from "@/services/content-api";
@@ -5,6 +6,7 @@ import { contentApi } from "@/services/content-api";
 // Redux probes the reducers during composition. Keep that work outside render.
 const rootReducer = combineReducers({
   preferences: preferencesReducer,
+  search: searchReducer,
   [contentApi.reducerPath]: contentApi.reducer,
 });
 

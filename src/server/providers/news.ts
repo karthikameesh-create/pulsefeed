@@ -1,16 +1,19 @@
 import "server-only";
-import { newsCategory, resultWindow } from "./options";
+import { searchTerm, newsCategory, resultWindow } from "./options";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { NewsArticle } from "@/types/content";
 import type { ProviderError, ProviderResult } from "./contract";
 import { requestJson } from "./http";
 
-const input = z.strictObject({
+const paging = {
   page: z.int().positive().default(1),
   pageSize: z.int().min(1).max(100).default(10),
-  category: newsCategory.default("technology"),
-}).refine(({ page, pageSize }) => (page - 1) * pageSize < resultWindow);
+};
+const input = z.union([
+  z.strictObject({ ...paging, category: newsCategory.default("technology") }),
+  z.strictObject({ ...paging, q: searchTerm }),
+]).refine(({ page, pageSize }) => (page - 1) * pageSize < resultWindow);
 
 const errorEnvelope = z.object({ status: z.literal("error"), code: z.string() });
 const envelope = z.discriminatedUnion("status", [
@@ -52,13 +55,18 @@ export async function getHeadlines(params: z.input<typeof input> = {}): Promise<
   const provider = "newsapi";
   const parsed = input.safeParse(params);
   if (!parsed.success) return { provider, ok: false, error: "invalid_input" };
+  const search = "q" in parsed.data;
+  if (search && (process.env.NODE_ENV !== "development" || process.env.FEED_NEWS_SOURCE !== "newsapi")) {
+    return { provider, ok: false, error: "disabled" };
+  }
   const key = process.env.NEWS_API_KEY?.trim();
   if (!key) return { provider, ok: false, error: "missing_configuration" };
 
-  const { page, pageSize, category } = parsed.data;
-  const url = new URL("https://newsapi.org/v2/top-headlines");
+  const { page, pageSize } = parsed.data;
+  const url = new URL(search ? "everything" : "top-headlines", "https://newsapi.org/v2/");
   url.search = new URLSearchParams({
-    category, language: "en", page: String(page), pageSize: String(pageSize),
+    ...("q" in parsed.data ? { q: parsed.data.q, sortBy: "relevancy" } : { category: parsed.data.category }),
+    language: "en", page: String(page), pageSize: String(pageSize),
   }).toString();
   const result = await requestJson(url, { "X-Api-Key": key }, (data) => {
     const error = errorEnvelope.safeParse(data);
@@ -82,7 +90,7 @@ export async function getHeadlines(params: z.input<typeof input> = {}): Promise<
       type: "news", id, title: a.title, externalUrl: a.url,
       source: a.source?.name || new URL(a.url).hostname,
       description: a.description ?? "", author: a.author || undefined,
-      imageUrl: a.urlToImage, publishedAt: a.publishedAt, tags: [category],
+      imageUrl: a.urlToImage, publishedAt: a.publishedAt, tags: "category" in parsed.data ? [parsed.data.category] : [],
     });
   }
   if (articles.length && !items.size) return { provider, ok: false, error: "invalid_response" };

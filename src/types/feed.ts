@@ -1,6 +1,7 @@
 import type { ContentItem } from "./content";
 
 export type ProviderError =
+  | "disabled"
   | "missing_configuration"
   | "invalid_input"
   | "authentication"
@@ -14,7 +15,7 @@ export type FeedProvider = "newsapi" | "tmdb" | "social";
 
 export type ProviderStatus =
   | { status: "success" | "excluded" | "exhausted" }
-  | { status: "failed"; error: ProviderError | "disabled" | "unexpected" };
+  | { status: "failed"; error: ProviderError | "unexpected" };
 
 type FeedMetadata = {
   newsMode: "disabled" | "newsapi";

@@ -1,5 +1,7 @@
 "use client";
 
+import { skipToken } from "@reduxjs/toolkit/query";
+import { PageIntro } from "@/components/dashboard/page-intro";
 import { Film, Layers, MessageSquare, Newspaper } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ContentError, ContentSkeleton, EmptyState } from "@/components/content/content-states";
@@ -66,19 +68,24 @@ function collect(pages: FeedPage[] = []) {
 }
 
 export function FeedFilters() {
-  const [filter, setFilter] = useState<Filter>("all");
+  const q = useAppSelector(state => state.search);
+  const feedFilter = useState<Filter>("all");
+  const searchFilter = useState<Filter>("all");
+  const [filter, setFilter] = q ? searchFilter : feedFilter;
   const category = useAppSelector(selectPreferredNewsCategory);
   const enabled = useAppSelector(selectEnabledContentTypes);
   const interests = useAppSelector(selectSelectedInterests);
+  const feed = contentApi.useGetFeedInfiniteQuery(q ? skipToken : feedArgs(filter, category, enabled, interests));
+  const search = contentApi.useSearchInfiniteQuery(q ? { q, type: filter } : skipToken);
   const { currentData, isFetching, error, refetch, fetchNextPage, hasNextPage } =
-    contentApi.useGetFeedInfiniteQuery(feedArgs(filter, category, enabled, interests));
+    q ? search : feed;
   const pages = currentData?.pages;
   const last = pages?.at(-1);
   const { visible, added } = useMemo(() => collect(pages), [pages]);
   const failure = unavailable.safeParse(error);
   const sources = failure.success ? sourceStatus(failure.data.data.providers)
     : last && !error ? sourceStatus(last.providers) : undefined;
-  const message = sources?.message || "The feed is temporarily unavailable.";
+  const message = sources?.message || (q ? "Search is temporarily unavailable." : "The feed is temporarily unavailable.");
   const recover = !error && last?.status === "partial" && sources?.retryable;
   const more = useRef<HTMLButtonElement>(null);
   const automatic = hasNextPage && added && last?.status === "success" && !isFetching && !error;
@@ -107,25 +114,30 @@ export function FeedFilters() {
       window.removeEventListener("scroll", observe);
       observer.disconnect();
     };
-  }, [automatic, filter, last, fetchNextPage]);
+  }, [automatic, q, filter, last, fetchNextPage]);
 
   return (
-    <section aria-label="Personalized feed">
+    <section aria-label={q ? "Search results" : "Personalized feed"}>
+      <PageIntro
+        title={q ? "Search results" : "Your daily pulse."}
+        description={q ? `Results for “${q}”` : "Explore a mix of news, movies, and simulated social posts in one feed."}
+      />
       <div className="feed-toolbar">
         <div className="filter-group" role="group" aria-label="Filter by content type">
           {filters.map(({ value, label, Icon }) => (
             <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>
               <Icon size={15} aria-hidden="true" />
-              {label}
+              {q && value === "all" ? "All" : label}
             </button>
           ))}
         </div>
         <p role="status" className="feed-count">
-          {isFetching ? (last ? "Loading more…" : "Loading feed…")
+          {isFetching ? (last ? "Loading more…" : q ? "Searching…" : "Loading feed…")
+            : last && q ? `${visible.length} ${visible.length === 1 ? "result" : "results"} loaded`
             : last ? `${visible.length} ${visible.length === 1 ? "item" : "items"}` : null}
         </p>
       </div>
-      {filter === "all" && (
+      {!q && filter === "all" && (
         <p className="mb-4 text-sm text-muted">
           Personalized for you · <Link className="underline" href="/settings">Settings</Link>
         </p>
@@ -157,6 +169,10 @@ export function FeedFilters() {
                 })}
               </ul>
             </section>
+          ) : q ? (
+            last.status === "success" && !error && !hasNextPage
+              ? <EmptyState title="No results found" description="Try another search or content type." />
+              : null
           ) : (
             <EmptyState title="No items in this filter" description="Choose another content type or check back later." />
           )}

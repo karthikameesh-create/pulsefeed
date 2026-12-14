@@ -1,15 +1,16 @@
-import { maxMoviePage, movieGenres } from "./options";
+import { searchTerm, maxMoviePage, movieGenres } from "./options";
 import "server-only";
 import { z } from "zod";
 import type { MovieRecommendation } from "@/types/content";
 import type { ProviderResult } from "./contract";
 import { requestJson } from "./http";
 
-const input = z.strictObject({
+const recommendations = z.strictObject({
   genres: z.array(z.literal(movieGenres)).min(1).max(movieGenres.length)
     .refine(ids => new Set(ids).size === ids.length).optional(),
   page: z.int().min(1).max(maxMoviePage).default(1),
 });
+const input = z.union([recommendations, z.strictObject({ q: searchTerm, page: recommendations.shape.page })]);
 const envelope = z.object({
   page: z.int().positive(),
   total_pages: z.int().nonnegative(),
@@ -33,10 +34,14 @@ export async function getPopularMovies(params: z.input<typeof input> = {}): Prom
   const token = process.env.TMDB_READ_ACCESS_TOKEN?.trim();
   if (!token) return { provider, ok: false, error: "missing_configuration" };
 
-  const { page, genres } = parsed.data;
-  const url = new URL(genres ? "discover/movie" : "movie/popular", "https://api.themoviedb.org/3/");
+  const { page } = parsed.data;
+  const genres = "genres" in parsed.data ? parsed.data.genres : undefined;
+  const url = new URL("q" in parsed.data ? "search/movie" : genres ? "discover/movie" : "movie/popular", "https://api.themoviedb.org/3/");
   url.search = new URLSearchParams({ language: "en-US", page: String(page) }).toString();
-  if (genres) {
+  if ("q" in parsed.data) {
+    url.searchParams.set("query", parsed.data.q);
+    url.searchParams.set("include_adult", "false");
+  } else if (genres) {
     url.searchParams.set("with_genres", genres.join("|"));
     url.searchParams.set("sort_by", "popularity.desc");
   }

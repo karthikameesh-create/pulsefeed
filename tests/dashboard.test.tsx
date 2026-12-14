@@ -19,10 +19,10 @@ import { ThemePreference } from "@/features/preferences/theme-preference";
 import { setPreferredNewsCategory, setTheme, toggleContentType, toggleInterest } from "@/features/preferences/preferences-slice";
 import { StoreProvider } from "@/store/store-provider";
 
-const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn(() => "/") }));
+const { usePathname, push } = vi.hoisted(() => ({ push: vi.fn(), usePathname: vi.fn(() => "/") }));
 vi.mock("next/navigation", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/navigation")>(),
-  usePathname,
+  usePathname, useRouter: () => ({ push }),
 }));
 
 const api = vi.fn<(request: Request) => Promise<Response>>();
@@ -91,21 +91,21 @@ it("selects six distinct Trending items from the feed", () => {
   for (const item of sampleTrending) expect(sampleFeed).toContain(item);
 });
 
-it("renders the feed heading, landmarks, skip link and unavailable search", () => {
+it("renders the feed heading, landmarks, skip link and enabled search", () => {
   render(<StoreProvider><DashboardLayout><FeedPage /></DashboardLayout></StoreProvider>);
 
   const main = screen.getByRole("main");
   const banner = screen.getByRole("banner");
   expect(within(main).getByRole("heading", { level: 1, name: "Your daily pulse." })).toBeVisible();
   expect(within(main).queryByText("Sample content")).not.toBeInTheDocument();
-  expect(within(banner).getByRole("searchbox", { name: "Search feed" })).toBeDisabled();
+  expect(within(banner).getByRole("searchbox", { name: "Search feed" })).toBeEnabled();
   expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main-content");
   expect(main).toHaveAttribute("id", "main-content");
 });
 
 it("renders working route destinations and identifies the current page", () => {
   usePathname.mockReturnValue("/trending");
-  render(<DashboardLayout><TrendingPage /></DashboardLayout>);
+  render(<StoreProvider><DashboardLayout><TrendingPage /></DashboardLayout></StoreProvider>);
   expect(screen.getByText("Sample content")).toBeVisible();
   const nav = within(screen.getByRole("navigation", { name: "Dashboard" }));
 
@@ -320,7 +320,7 @@ it("closes the drawer and focuses the active desktop link at the breakpoint", as
   usePathname.mockReturnValue("/trending");
   const desktop = Object.assign(new EventTarget(), { matches: false });
   vi.stubGlobal("matchMedia", vi.fn(() => desktop));
-  render(<DashboardLayout><TrendingPage /></DashboardLayout>);
+  render(<StoreProvider><DashboardLayout><TrendingPage /></DashboardLayout></StoreProvider>);
   const dialog = stubMobileDialog();
   const trigger = screen.getByRole("button", { name: "Open navigation" });
   const sidebar = screen.getByRole("complementary", { name: "Workspace sidebar" });
@@ -737,4 +737,145 @@ it("starts fresh for a changed headline category without flashing old cards", as
   expect(new URL(api.mock.calls[1][0].url).search).toBe("?type=all&category=science");
   pending.resolve(page([second]));
   await screen.findByText(second.title);
+});
+
+function searchBox() {
+  return screen.getByRole("searchbox", { name: "Search feed" });
+}
+
+function submit(value: string) {
+  fireEvent.change(searchBox(), { target: { value } });
+  fireEvent.submit(screen.getByRole("search"));
+}
+
+function dashboard(store = makeStore()) {
+  return render(<Provider store={store}><DashboardLayout><FeedPage /></DashboardLayout></Provider>);
+}
+
+it("waits 400 ms after the last edit, ignores short input and cancels pending searches on clear", async () => {
+  api.mockResolvedValueOnce(page([first])).mockResolvedValueOnce(page([second]));
+  dashboard();
+  await screen.findByText(first.title);
+  vi.useFakeTimers();
+  try {
+    const edit = (value: string) => fireEvent.change(searchBox(), { target: { value } });
+    for (const value of ["  ", "a", "a".repeat(101)]) {
+      edit(value);
+      await act(() => vi.advanceTimersByTimeAsync(500));
+    }
+    edit("art");
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    edit(" artificial   intelligence ");
+    await act(() => vi.advanceTimersByTimeAsync(399));
+    expect(api).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(new URL(api.mock.calls[1][0].url).search).toBe("?q=artificial+intelligence&type=all");
+    submit("instant");
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(api).toHaveBeenCalledTimes(3);
+    edit("cancel");
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(searchBox()).toHaveFocus();
+    expect(screen.getByText(first.title)).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(api).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("submits once with Enter from Settings and carries the effective query to the dashboard", async () => {
+  const store = makeStore();
+  usePathname.mockReturnValue("/settings");
+  push.mockClear();
+  const view = render(<Provider store={store}><DashboardLayout><SettingsPage /></DashboardLayout></Provider>);
+  const user = userEvent.setup();
+  await user.type(searchBox(), "film{Enter}");
+  expect(push).toHaveBeenCalledWith("/");
+  expect(api).not.toHaveBeenCalled();
+  usePathname.mockReturnValue("/");
+  view.rerender(<Provider store={store}><DashboardLayout><FeedPage /></DashboardLayout></Provider>);
+  await screen.findByText("15 results loaded");
+  expect(screen.getByText("Results for “film”")).toBeVisible();
+  expect(push).toHaveBeenCalledTimes(1);
+  expect(api).toHaveBeenCalledTimes(1);
+  expect(new URL(api.mock.calls[0][0].url).pathname).toBe("/api/search");
+});
+
+it("keeps late searches isolated and restores the compatible search cache", async () => {
+  const pending = Promise.withResolvers<Response>();
+  const store = makeStore();
+  api.mockResolvedValueOnce(page([])).mockReturnValueOnce(pending.promise).mockResolvedValueOnce(page([second]));
+  dashboard(store);
+  await screen.findByText("No items in this filter");
+  submit("old");
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+  submit("new");
+  await screen.findByText(second.title);
+  pending.resolve(page([first]));
+  const old = contentApi.endpoints.search.select({ q: "old", type: "all" });
+  await waitFor(() => expect(old(store.getState()).data?.pages).toHaveLength(1));
+  expect(screen.queryByText(first.title)).toBeNull();
+  submit("old");
+  expect(screen.getByText(first.title)).toBeVisible();
+  expect(screen.queryByText(second.title)).toBeNull();
+  expect(api).toHaveBeenCalledTimes(3);
+});
+
+it("filters independently of preferences, ignores theme changes and restores cached feed pages on Escape", async () => {
+  const store = makeStore();
+  store.dispatch(toggleContentType("news"));
+  api.mockResolvedValueOnce(page([])).mockResolvedValueOnce(page([social], "feed-more"))
+    .mockResolvedValueOnce(page([second])).mockResolvedValueOnce(page([])).mockResolvedValueOnce(page([first]));
+  dashboard(store);
+  await screen.findByText("No items in this filter");
+  fireEvent.click(screen.getByText("Social"));
+  await screen.findByText(social.title);
+  fireEvent.click(loadMore());
+  await screen.findByText(second.title);
+  submit("train");
+  await screen.findByText("No results found");
+  expect(screen.getByText("All")).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByText("News"));
+  await screen.findByText(first.title);
+  expect(new URL(api.mock.calls[4][0].url).search).toBe("?q=train&type=news");
+  act(() => { store.dispatch(setTheme("light")); });
+  fireEvent.keyDown(searchBox(), { key: "Escape" });
+  expect(screen.getByRole("button", { name: "Social" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText(second.title)).toBeVisible();
+  expect(screen.getByText(social.title)).toBeVisible();
+  expect(api).toHaveBeenCalledTimes(5);
+});
+
+it("keeps partial results through continuation errors, retries the cursor and stops on repetition", async () => {
+  api.mockResolvedValueOnce(page([])).mockResolvedValueOnce(page([first], "resume", {
+    status: "partial", providers: { ...providers, tmdb: { status: "failed", error: "timeout" } },
+  })).mockResolvedValueOnce(failed()).mockResolvedValueOnce(page([first, second], "resume"));
+  dashboard();
+  await screen.findByText("No items in this filter");
+  submit("travel");
+  await screen.findByText(first.title);
+  expect(screen.getByRole("alert")).toHaveTextContent("TMDB");
+  fireEvent.click(screen.getByText(retryMore));
+  await screen.findByText("Retry loading more");
+  expect(screen.getByText(first.title)).toBeVisible();
+  fireEvent.click(screen.getByText("Retry loading more"));
+  await screen.findByText("2 results loaded");
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+  expect(screen.queryByText("Load more")).toBeNull();
+  for (const [req] of api.mock.calls.slice(2)) {
+    expect(new URL(req.url).search).toBe("?q=travel&type=all&cursor=resume");
+  }
+});
+
+it("does not report a genuine miss when sources are unavailable", async () => {
+  api.mockResolvedValueOnce(page([])).mockResolvedValueOnce(failed()).mockResolvedValueOnce(page([], null, {
+    status: "partial", providers: { ...providers, newsapi: { status: "failed", error: "disabled" } },
+  }));
+  dashboard();
+  await screen.findByText("No items in this filter");
+  submit("unavailable");
+  fireEvent.click(await screen.findByText("Try again"));
+  await screen.findByText(/News is unavailable/);
+  expect(screen.queryByText("No results found")).toBeNull();
 });

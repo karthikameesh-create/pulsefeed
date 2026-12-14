@@ -17,14 +17,14 @@ This tracker reflects the available assignment summary. Cross-check it against t
 | 9 | Favorites section | In Progress | Tests cover the saved-content preview and return link. Saving, removal, and favorites state remain. |
 | 10 | Settings section | Verified | Settings controls, keyboard interaction, reset and navigation within a session are covered by jsdom tests. Editing is tracked under configurable preferences. |
 | 11 | Configurable user preferences | In Progress | Redux editing and feed integration implemented. Persistence remains. |
-| 12 | Debounced cross-category search | Pending | The header presents a disabled search preview. Search and debounce behavior remain. |
+| 12 | Debounced cross-category search | In Progress | Implemented with mocked provider and dashboard tests. Browser verification remains. |
 | 13 | Pagination or infinite scrolling | In Progress | Independent feed cursors tested. Incremental loading tested in jsdom. Browser checks remain. |
 | 14 | React DnD content reordering | Pending | Implement reordering. |
 | 15 | Dark/light theme with persistence | In Progress | Dark, Light and System work across routes. Persistence remains for Phase 5. |
 | 16 | Framer Motion animations | Pending | Implement motion with reduced-motion support. |
 | 17 | Loading, error, empty and partial API failure states | In Progress | Reusable skeleton, error, empty, and image fallback components exist. Tests cover retry, the Favorites empty state, and image fallback. Dashboard tests cover partial results, disabled news and retries. |
 | 18 | Server-side API key management | In Progress | Server-only providers read keys on demand. Mock tests verify missing keys and sanitized failures. Route redaction tested. Review deployment logging before release. |
-| 19 | Unit and integration testing | Verified | Phase 4A passes 139 tests across seven files, including the original provider and dashboard suites, covering the foundation, dashboard routes and navigation, fixture counts, unique IDs, Trending membership, filtering, content cards, preferences, and UI states. |
+| 19 | Unit and integration testing | Verified | Phase 4A passed 139 tests across seven files, including the original provider and dashboard suites, covering the foundation, dashboard routes and navigation, fixture counts, unique IDs, Trending membership, filtering, content cards, preferences, and UI states. |
 | 20 | Playwright E2E testing | Pending | Configure and run browser flows. |
 | 21 | GitHub Actions CI | Pending | Configure continuous integration. |
 | 22 | Vercel deployment | Pending | Deploy and verify the dashboard. |
@@ -40,7 +40,6 @@ This tracker reflects the available assignment summary. Cross-check it against t
 
 Manual checks succeeded for NewsAPI and TMDB v3 API-key authentication. Live provider verification remains open, including TMDB bearer authentication on the alternative network due to DNS failures on the original network. Missing `TMDB_READ_ACCESS_TOKEN` or `NEWS_API_KEY` affects only the corresponding provider. Keep both in server-only environment variables. NewsAPI Developer access is development-only. Resolve public deployment separately and complete TMDB attribution and approved logo requirements before release.
 
-Search remains outstanding.
 
 ## Phase 3B evidence
 
@@ -90,7 +89,7 @@ Use Tab and Enter or Space to activate Load more. Hold the response and check th
 
 ## Phase 3E simulated community content
 
-The local provider serves 60 posts from 18 fictional profiles across seven interest categories. Fixed IDs, ISO publication timestamps, primary categories, tags and deterministic simulated engagement support personalization and future search and trending. Social cards disclose the simulation and present likes, comments and shares as read-only statistics. Interactive social features remain deferred.
+The local provider serves 60 posts from 18 fictional profiles across seven interest categories. Fixed IDs, ISO publication timestamps, primary categories, tags and deterministic simulated engagement support personalization and search and future trending. Social cards disclose the simulation and present likes, comments and shares as read-only statistics. Interactive social features remain deferred.
 
 Six posts per default page yield ten pages with no continuation after page ten. The provider still accepts sizes 1–20. A full initial unified response contains 10 articles, 20 movies and six posts. Tests cover the [category distribution](../README.md#phase-3e-community-feed), profile consistency, cursor traversal, aggregation and accessible rendering.
 
@@ -112,6 +111,18 @@ Canonical `sources` and `interests` lists extend All content requests, RTK cache
 
 Selected social category (+50), matching tags (+30) and whole-word or phrase matches in title, description or profile descriptor (+20) count once per signal. All 60 simulated posts rank before pagination. Remote results rank within each fetched page using available signals. Stable ties, source rotation and first-ID-wins appends preserve diversity and prior cards. Keyword ambiguity and shifting upstream pages limit precision. No history tracking or global ranking is implied.
 
-Cross-category search, Favorites, dynamic Trending, persistence, browser checks and full assignment verification remain open.
+Favorites, dynamic Trending, persistence, browser checks and full assignment verification remain open.
 
 Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. The developer will run the clean production build separately.
+
+## Phase 4C search
+
+[Search behavior and request details](../README.md#phase-4c-cross-category-search) cover the shared dashboard header, session query and existing RTK Query infinite API. After 400 ms or Enter, `GET /api/search` takes a normalized 2–100 character `q`, optional `type=all|news|movie|social` and optional `cursor`. Search bypasses recommendation preferences. Clear restores the compatible feed and its filter.
+
+Development-only NewsAPI Everything uses English relevance ordering. TMDB movie search excludes adult titles. Social requires all words across title, author, category, tags and description, favoring title phrases before individual title, metadata and description matches. Stable ties retain dataset order across six-post pages.
+
+Version 2 cursors bind the query fingerprint, type and positions. Concurrent results are interleaved and deduplicated. Partial pages preserve failed positions for manual retry and pause automatic loading. Search has an independent 128-entry, 60-second provider cache and 60-second unused client retention. Production news remains disabled. Public quota enforcement remains open.
+
+Outstanding work includes the external clean build, browser and provider verification, Favorites, dynamic Trending, persistence, reordering, animation, Playwright, CI, deployment, attribution, the demo and full assignment review.
+
+Phase 4C passed ESLint, TypeScript, all 178 tests across nine files (162 existing and 16 new), and Git whitespace checks. External requests were mocked. The developer will run the clean production build separately.

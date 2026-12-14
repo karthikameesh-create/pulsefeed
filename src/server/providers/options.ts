@@ -1,7 +1,9 @@
+import { normalizeQuery, validQuery } from "@/features/search/query";
 import { z } from "zod";
 import type { Topic } from "@/features/feed/preferences";
 import { newsCategories } from "@/types/content";
 
+export const searchTerm = z.string().refine(validQuery).transform(normalizeQuery);
 export const newsCategory = z.enum(newsCategories);
 export const resultWindow = 100;
 export const maxMoviePage = 500;

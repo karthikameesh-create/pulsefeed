@@ -55,14 +55,14 @@ The social feed and automated tests require no API credentials. For local provid
 
 | Route | Current behavior |
 | --- | --- |
-| `/` | API feed with content filters and cursor pagination |
+| `/` | API feed and search results with content filters and cursor pagination |
 | `/trending` | Six editorial selections from preview fixtures |
 | `/favorites` | Saved-content preview with a link back to the feed |
 | `/settings` | Content types, interests, headline category, appearance and reset controls |
 
 Trending is marked as sample content. The fixtures use the shared `ContentItem` union, stable IDs, fixed dates, and local artwork. Movie scores are illustrative. The Trending picks are editorially selected.
 
-Live search, saving, preference persistence, and drag-and-drop are planned for later phases. See the [assignment requirements tracker](docs/requirements.md).
+Saving, preference persistence, and drag-and-drop are planned for later phases. See the [assignment requirements tracker](docs/requirements.md).
 
 ## Phase 3A server providers
 
@@ -96,7 +96,7 @@ Run `npm run dev`, then open [localhost:3000](http://localhost:3000) in a browse
 2. On the feed, select News, Movies, Social, and All content. Confirm requests match the selected filter and the count matches visible cards. Check Social loads six posts per page and stops after ten pages (60 unique posts). Switch away and back to verify cached pages. Block a continuation and retry after unblocking it.
 3. Test at widths of 1440, 1280, 1024, 768, 375, and 320 pixels. Check for horizontal scrolling, overlapping controls, and clipped titles. Confirm three, two, and one-column layouts at their respective widths.
 4. Below 1024 pixels, open the menu with the keyboard. Confirm focus starts on Close navigation, Tab stays within the drawer, and the background cannot be clicked. Press Escape, use the close button, and select a route in separate passes. Check that focus returns to the trigger after dismissal. Reopen the drawer and widen the viewport to desktop size. Confirm the drawer closes and the active sidebar link receives focus.
-5. Tab to the skip link and activate it. Check focus reaches the main landmark and the filters are keyboard-operable. Confirm search is disabled and Favorites describes future behavior.
+5. Tab to the skip link and activate it. Check focus reaches the main landmark and the filters are keyboard-operable. Submit a search from Settings, check the results on the main route, then press Escape in the search box to return to the feed.
    In Settings, use the keyboard to leave one type enabled, clear interests and change the headline category. Check that labels wrap and no feed request starts. Try System while changing the device theme. Navigate away and back, then test Reset defaults and refresh.
 6. Block an illustrated card’s local image request in browser developer tools and reload. Confirm fallback artwork appears and the title and metadata remain available.
 
@@ -202,7 +202,7 @@ Phase 3D.2 passed 128 tests across seven files with mocked HTTP. A fresh externa
 
 The server-only dataset contains 60 simulated posts from 18 fictional profiles. Each default page mixes interests. Technology and AI has 12 posts, Programming and Development and Career and Education have 10 each, Movies and Entertainment and Science and Innovation have eight each, and Business and Startups and Lifestyle and Design have six each.
 
-Fixed ISO timestamps, author identities, categories, tags and simulated likes, comments and shares are available for personalization and future search and trending. The counts are read-only. No social service, credentials or network requests are involved. Trending retains its separate preview fixtures.
+Fixed ISO timestamps, author identities, categories, tags and simulated likes, comments and shares are available for personalization and search and future trending. The counts are read-only. No social service, credentials or network requests are involved. Trending retains its separate preview fixtures.
 
 Lint, type checking, 131 tests across seven files and Git whitespace checks passed. The developer reported a clean Phase 3D.2 build and working providers in development. The developer subsequently verified a clean Phase 3E build. Browser checks remain pending.
 
@@ -229,6 +229,26 @@ The client and route normalize lists in registry order. Clearing interests omits
 - **Relevance** adds 50 for a selected primary social category, 30 for any matching tag and 20 for any matching title, description or social author descriptor. Each signal counts once across all selected topics. The maximum is 100. Matching uses a small case-insensitive English dictionary with word boundaries and phrases. News has category tags, movies currently have only text signals. All or no interests score zero. Ambiguous words can match and synonyms can be missed.
 - **Ordering** preserves source order on ties. The server sorts all 60 fictional social posts before slicing six per page, retaining unmatched posts. Remote ranking covers only each retrieved provider page. News, movies and social rotate one card per available source each round. Longer lists fill the tail. The client appends unique IDs without reranking earlier pages. Upstream lists may shift between requests.
 
-These rules use explicit session choices only. There is no behavioral history, collaborative filtering, AI inference or global upstream ranking. Cross-category search, Favorites, dynamic Trending and persistence remain pending.
+These rules use explicit session choices only. There is no behavioral history, collaborative filtering, AI inference or global upstream ranking. Favorites, dynamic Trending and persistence remain pending.
 
 Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. The developer will run the clean production build separately.
+
+## Phase 4C cross-category search
+
+The shared header keeps raw input local and submits a normalized query to the session Redux store after 400 ms without edits. Enter submits immediately. Clear and Escape cancel pending work and restore the feed on `/`. From Settings, Favorites or Trending, submitting navigates to `/`. Dashboard navigation preserves the submitted query until cleared or reloaded. There is no saved history or shareable search URL.
+
+`GET /api/search?q=artificial%20intelligence&type=all` accepts required `q`, optional `type` (default `all`, also `news`, `movie`, `social`) and optional opaque `cursor`. Trim and collapse whitespace, retaining case and punctuation. Queries must contain 2–100 Unicode code points after normalization. Controls, duplicate or unknown fields, invalid filters and incompatible cursors return 400. Encoded parameters are capped at 2,048 characters. Responses share the feed envelope, private no-store headers and sanitized errors.
+
+Search ignores enabled sources, interests, headline category and movie genres. The aggregator runs selected providers concurrently and round-robins their native ordering without comparing relevance across sources.
+
+- NewsAPI uses `/v2/everything`, English, relevancy order, ten articles per page and the existing 100-result window. Server-side X-Api-Key authentication requires development mode and `FEED_NEWS_SOURCE=newsapi`. Deployed builds report disabled news. Public use requires suitable licensing.
+- TMDB uses bearer authentication at `/3/search/movie` with `en-US`, `include_adult=false` and native pages through page 500. Both remote searches reuse the normalizers, URL safeguards and eight-second timeout.
+- Social searches all 60 simulated posts before slicing six per page. Every distinct case-insensitive word must match. Each scores its best field, with four points for title, two for tags, category or author name, handle or descriptor, and one for description. A contiguous title phrase adds five points per distinct term. Ties retain dataset order.
+
+Version 2 base64url cursors carry a SHA-256 fingerprint of the normalized query, type and bounded provider positions. They are limited to 256 characters and incompatible with feed cursors. Successful sources advance independently. Excluded and exhausted sources stay inactive. Partial HTTP 200 responses keep good cards and retryable positions. Disabled news alone cannot create a continuation. Complete active-source failure returns 503. Manual retry preserves loaded pages. Only successful pages adding unique IDs arm further automatic loading on a fresh scroll. Repeated cursors stop pagination.
+
+The existing RTK Query slice subscribes to either feed or search. Search keys use query and type. Only current pages contribute to the unique loaded count. Feed and search filters are separate. Unused search pages expire after 60 seconds and feed pages after 120 seconds. Clearing restores compatible cached pages while available.
+
+A separate process-local search cache holds up to 128 successful remote pages for 60 seconds, evicting oldest insertions. Keys include source, mode, options, normalized query and page. Identical pending requests coalesce, with up to 128 distinct pending keys per cache. Failures are never cached as successes. Social matching stays local. Deployment-level quotas and rate limiting remain necessary.
+
+Phase 4C passed ESLint, TypeScript, all 178 tests across nine files (162 existing and 16 new), and Git whitespace checks. External requests were mocked. The developer will run the clean production build separately.
