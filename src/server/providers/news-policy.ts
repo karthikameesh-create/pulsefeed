@@ -1,5 +1,8 @@
 import "server-only";
 
-export function newsEnabled() {
-  return process.env.NODE_ENV === "development" && process.env.FEED_NEWS_SOURCE === "newsapi";
+export function getNewsMode() {
+  const source = process.env.FEED_NEWS_SOURCE;
+  if (source === "demo") return "demo";
+  if (source === "newsapi" && process.env.NODE_ENV === "development") return "newsapi";
+  return "disabled";
 }

@@ -18,7 +18,7 @@ export type ProviderStatus =
   | { status: "failed"; error: ProviderError | "unexpected" };
 
 type FeedMetadata = {
-  newsMode: "disabled" | "newsapi";
+  newsMode: "demo" | "disabled" | "newsapi";
   providers: Record<FeedProvider, ProviderStatus>;
 };
 

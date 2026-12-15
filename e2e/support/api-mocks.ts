@@ -55,7 +55,7 @@ export async function installMocks(context: BrowserContext, origin: string, erro
     if (url.origin !== origin) return reject("External request blocked: " + url.origin);
     if (!Object.hasOwn(keys, pathname)) {
       const asset = pathname.startsWith("/_next/static/") || pathname.startsWith("/art/") ||
-        pathname === "/favicon.ico" || pathname === "/icon.svg";
+        pathname === "/favicon.ico" || pathname === "/icon.svg" || pathname === "/branding/tmdb-logo.svg";
       const localImage = pathname === "/_next/image" && /^\/(?![\/\\])/.test(searchParams.get("url") ?? "");
       if (asset || localImage || ["/", "/settings", "/favorites", "/trending"].includes(pathname)) {
         return route.continue();

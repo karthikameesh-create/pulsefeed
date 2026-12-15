@@ -1,5 +1,6 @@
 import "server-only";
-import { newsEnabled } from "./news-policy";
+import { demoHeadlines } from "./demo-news";
+import { getNewsMode } from "./news-policy";
 import { searchTerm, newsCategory, resultWindow } from "./options";
 import { createHash } from "node:crypto";
 import { isExternalUrl } from "@/lib/external-url";
@@ -55,7 +56,9 @@ export async function getHeadlines(params: z.input<typeof input> = {}): Promise<
   const parsed = input.safeParse(params);
   if (!parsed.success) return { provider, ok: false, error: "invalid_input" };
   const search = "q" in parsed.data;
-  if (!newsEnabled()) {
+  const mode = getNewsMode();
+  if (mode === "demo") return demoHeadlines(parsed.data);
+  if (mode === "disabled") {
     return { provider, ok: false, error: "disabled" };
   }
   const key = process.env.NEWS_API_KEY?.trim();

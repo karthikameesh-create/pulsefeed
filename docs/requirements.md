@@ -19,7 +19,7 @@ See the [Playwright runbook](../README.md#phase-6a2-production-browser-checks) f
 - Wheel scrolling exercises IntersectionObserver. Manual loading checks terminal count focus, failed-cursor retry and cancellation of focus transfer. Mock responses cover disabled news, total outage and TMDB recovery with a repeated headline. Per-endpoint promise gates control pending responses without sleeps.
 - Reduced-motion checks cover navigation, keyboard customization, card entry animation and document width at 320, 390, 768 and 1440 px.
 
-Remaining QA includes other engines, physical touch, assistive technology, first paint, longer content and live integration under permitted provider conditions. These checks do not certify accessibility or assignment compliance. CI, licensing review, TMDB attribution, quota safeguards, deployment, final assignment review and demo preparation remain open.
+Remaining QA includes other engines, physical touch, assistive technology, first paint, longer content and live integration under permitted provider conditions. These checks do not certify accessibility or assignment compliance. CI, licensing review, quota safeguards, deployment, final assignment review and demo preparation remain open.
 
 ## Phase 5A feed ordering
 
@@ -71,7 +71,7 @@ Storage is local to the browser profile and origin, readable by same-origin Java
 
 **Verification** — 258 tests across 14 files passed, including React hydration in jsdom, Strict Mode request counts, focus recovery and storage failures. ESLint and TypeScript passed. The Phase 5D.2 Turbopack build was blocked when the CSS worker could not bind a port. Repeat a clean production build and check Chromium with local fixtures. Reload For You, Settings and Favorites with saved bookmarks and empty or customized interests, check for React #418 and verify the first request. Confirm keyboard focus and announcements, restart persistence, dragging, reduced motion and responsive layouts in the browser. jsdom cannot establish production hydration or accessibility conformance.
 
-GitHub Actions CI remains open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
+GitHub Actions CI remains open. Release work includes deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
 
 The [source layout](../README.md#architecture) separates dashboard and API routes in `src/app`, session features in `src/features`, RTK Query endpoints in `src/services` and provider policies, ranking and aggregation in `src/server`.
 
@@ -111,7 +111,9 @@ The [source layout](../README.md#architecture) separates dashboard and API route
 
 [Server provider details](../README.md#phase-3a-server-providers) cover the shared result contract, Zod validation, HTTP handling and provider pagination. Tests mock fetch and credentials for normalization, limits, malformed responses, timeouts and upstream errors. Simulated social pages require no external service.
 
-Manual checks succeeded for NewsAPI and TMDB v3 API-key authentication. Later checks verified live TMDB Bearer authentication before Phase 4F.2. Missing `TMDB_READ_ACCESS_TOKEN` or `NEWS_API_KEY` affects only the corresponding provider. Keep both in server-only environment variables. NewsAPI Developer access is development-only. Resolve public deployment separately and complete TMDB attribution and approved logo requirements before release.
+Manual checks succeeded for NewsAPI and TMDB v3 API-key authentication. Later checks verified live TMDB Bearer authentication before Phase 4F.2. Missing `TMDB_READ_ACCESS_TOKEN` or `NEWS_API_KEY` affects only the corresponding provider. Keep both in server-only environment variables. NewsAPI Developer access is development-only.
+
+Phase 6B.2 completed TMDB attribution in Settings → About & Credits. The required notice appears alongside the official logo, which opens TMDB in a new tab.
 
 
 ## Phase 3B evidence
@@ -132,7 +134,13 @@ A mixed request can return HTTP 200 with partial failure even if the successful 
 
 Reuse the same filters with the validated, unsigned base64url cursor. Only successful pages advance. Manual continuation retries temporarily failed pages. Disabled news alone cannot extend feed or search pagination. With news disabled and only Social also selected, page ten is terminal. Total active failure returns 503 without continuation. Successful remote pages share 128 FIFO slots with five-minute news and fifteen-minute movie TTLs. Process-local coalescing and caching cannot guarantee quota compliance or sharing across cold starts, instances or regions.
 
-News defaults to disabled. Only local development with `FEED_NEWS_SOURCE=newsapi npm run dev` and a server key enables the feed’s NewsAPI requests. Feed, search, Trending and direct headline and search retrieval share the development-only policy. Disabled calls skip credential lookup and HTTP, including in production with the flag set. No synthetic substitution occurs.
+Set server-only `FEED_NEWS_SOURCE` and restart the server. Feed, Search and Trending share the same policy.
+
+- `disabled`, unset or unrecognized values disable news. Selected news reports `disabled` without reading credentials or making requests.
+- `demo` works locally and in production without a key. The 21 fictional stories cover seven categories, three each. Cards keep the “Demo news · Fictional” label in Favorites and have no external destination.
+- `newsapi` requires local development (`NODE_ENV=development`) and `NEWS_API_KEY`. Production blocks it even with a key. Live failures never trigger demo substitution.
+
+Feed and Search report the effective `newsMode` as `disabled`, `demo` or `newsapi`. The existing `newsapi` provider slot carries either enabled mode for compatibility.
 
 Vitest passed 109 tests in seven files (70 prior and 39 new). Remote verification used mocks. The developer verified the clean Phase 3B build.
 
@@ -142,7 +150,7 @@ Vitest passed 109 tests in seven files (70 prior and 39 new). Remote verificatio
 - The first request omits the cursor. Further pages require hasMore and an unused opaque nextCursor. The first occurrence per ID wins in page order. A fresh scroll and button intersection allow one automatic request after new unique items arrive, including partial pages affected only by disabled news. Pending requests, temporary failures, continuation errors, empty pages and duplicate-only pages block automatic requests. Manual continuation and same-page retry preserve prior cards. Partial warnings name unavailable sources. Disabled-only failures have no retry.
 - News uses local artwork only. Next accepts HTTPS TMDB posters under `image.tmdb.org/t/p/w500/` with one filename, no query and no redirects. The component validates raster filenames and falls back locally on rejection or failure.
 - Lint, type checking and 121 tests in seven files passed. Twelve new dashboard cases use isolated stores or image renders. Remote HTTP is mocked.
-- Run `FEED_NEWS_SOURCE=newsapi npm run dev` locally with the server key. Deployment rights and TMDB attribution remain open.
+- Run `FEED_NEWS_SOURCE=newsapi npm run dev` locally with the server key. Use demo or disabled for deployment.
 
 ## Phase 3D.2 corrections
 
@@ -152,7 +160,7 @@ Featured and standard news omit the artwork frame unless an approved illustratio
 
 The developer verified live NewsAPI integration (ten articles through the route) and reported browser checks. Social pagination and partial-failure behavior were verified. The pre-correction baseline passed lint, type checking, 121 tests across seven files and a clean production build with dynamic `/api/feed` and static dashboard routes.
 
-Phase 3D.2 passed 128 tests across seven files with mocked HTTP. At that milestone, browser checks and a fresh build were pending and network access blocked TMDB Bearer verification. TMDB attribution and an approved logo, public endpoint quota protection and the full original assignment cross-check remain open. Preview routes do not complete Phase 4–8 functionality.
+Phase 3D.2 passed 128 tests across seven files with mocked HTTP. At that milestone, browser checks and a fresh build were pending and network access blocked TMDB Bearer verification. Public endpoint quota protection and the full original assignment cross-check remain open. Preview routes do not complete Phase 4–8 functionality.
 
 Successful page caching and request coalescing reduce ordinary upstream traffic. Each serverless instance has its own cache. Failures are uncached, so repeated failures can generate additional requests. There is no global provider quota enforcement. Evaluate deployment-level rate protection for the public feed endpoint before release.
 

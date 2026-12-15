@@ -4,7 +4,7 @@ import type { TrendingResponse, TrendingSection } from "@/types/trending";
 import { posts } from "../providers/social-posts";
 import { getWeeklyMovies } from "../providers/tmdb";
 import { cached, headlines } from "./retrieval";
-import { newsEnabled } from "../providers/news-policy";
+import { getNewsMode } from "../providers/news-policy";
 
 export function engagementScore({ engagement }: SocialMediaPost) {
   return (engagement?.likes ?? 0) + 2 * (engagement?.comments ?? 0) + 3 * (engagement?.shares ?? 0);
@@ -34,7 +34,7 @@ export async function aggregateTrending(): Promise<TrendingResponse> {
   // Stable sorts preserve provider or dataset order on ties, including undated headlines.
   const [newsapi, tmdb, social] = await Promise.all([
     section(async () => {
-      if (!newsEnabled()) return { status: "failed", error: "disabled", items: [] };
+      if (getNewsMode() === "disabled") return { status: "failed", error: "disabled", items: [] };
       const result = await headlines("general", 1);
       if (!result.ok) return { status: "failed", error: result.error, items: [] };
       return { status: "success", items: [...result.items].sort((a, b) => timestamp(b) - timestamp(a)) };

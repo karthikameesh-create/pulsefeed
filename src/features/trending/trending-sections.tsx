@@ -6,7 +6,7 @@ import { ContentError, ContentSkeleton } from "@/components/content/content-stat
 import { contentApi } from "@/services/content-api";
 
 const sections = [
-  ["newsapi", "Recent headlines", "General headlines from NewsAPI, newest first."],
+  ["newsapi", "Recent headlines", "General headlines in publication order when dates are available."],
   ["tmdb", "Trending movies this week", "In TMDB’s weekly trending order."],
   ["social", "High-engagement discussions", "Posts and engagement counts are simulated. Each like counts once, each comment twice and each share three times."],
 ] as const;

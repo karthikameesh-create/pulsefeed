@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Layers, ListFilter, Moon, Tags, type LucideIcon } from "lucide-react";
+import Image from "next/image";
+import { Info, Layers, ListFilter, Moon, Tags, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { PageIntro } from "@/components/dashboard/page-intro";
 import { Appearance, ContentTypes, Interests, NewsPreference, ResetPreferences } from "@/features/preferences/settings-controls";
@@ -44,6 +45,23 @@ export default function SettingsPage() {
           <Appearance />
         </PreferencePanel>
         <ResetPreferences />
+        <PreferencePanel title="About & Credits" icon={Info} description="Live NewsAPI headlines are available only in local development. Public deployments can show fictional demo news. Social posts and engagement counts are simulated.">
+          <p className="text-sm">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+          <a
+            className="mt-3 inline-flex rounded-md bg-[#032541] px-3 py-2"
+            href="https://www.themoviedb.org/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Image
+              src="/branding/tmdb-logo.svg"
+              alt="Visit TMDB (opens in a new tab)"
+              width={56}
+              height={24}
+              className="h-auto"
+            />
+          </a>
+        </PreferencePanel>
       </div>
     </>
   );

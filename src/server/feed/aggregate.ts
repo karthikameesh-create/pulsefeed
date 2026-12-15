@@ -1,5 +1,5 @@
 import { cached, headlines } from "./retrieval";
-import { newsEnabled } from "../providers/news-policy";
+import { getNewsMode } from "../providers/news-policy";
 import "server-only";
 import type { ContentItem } from "@/types/content";
 import type { FeedProvider, FeedResponse, ProviderStatus } from "@/types/feed";
@@ -31,7 +31,8 @@ export async function aggregateFeed(request: FeedRequest | SearchRequest): Promi
   const selected = request.v === 1 ? request.interests?.split(",") : undefined;
   const interests = topicIds.filter(id => selected?.includes(id));
   const genres = genresFor(interests);
-  const enabled = newsEnabled();
+  const newsMode = getNewsMode();
+  const enabled = newsMode !== "disabled";
   const next = { ...request };
   const providers: Record<FeedProvider, ProviderStatus> = {
     newsapi: { status: "excluded" },
@@ -71,7 +72,7 @@ export async function aggregateFeed(request: FeedRequest | SearchRequest): Promi
 
   const groups = request.v === 2 ? await Promise.all([
     run("newsapi", "news", page => searchCache(
-      `newsapi:v2:everything:en:relevancy:${newsPageSize}:${page}:${request.q}`,
+      `${newsMode}:v2:everything:en:relevancy:${newsPageSize}:${page}:${request.q}`,
       () => getHeadlines({ q: request.q, page, pageSize: newsPageSize }),
     )),
     run("tmdb", "movie", page => searchCache(
@@ -89,7 +90,6 @@ export async function aggregateFeed(request: FeedRequest | SearchRequest): Promi
   ]);
   const statuses = Object.values(providers).map(value => value.status);
   const failed = statuses.includes("failed");
-  const newsMode = enabled ? "newsapi" : "disabled";
   if (failed && !statuses.includes("success")) {
     return { status: "error", error: "unavailable", newsMode, providers, hasMore: false, nextCursor: null };
   }

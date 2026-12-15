@@ -402,3 +402,35 @@ it("rejects unsupported and duplicate movie genre filters before network access"
   }
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+it.each(["development", "production"] as const)("serves only labeled fictional news in demo mode in %s", async env => {
+  vi.stubEnv("NODE_ENV", env);
+  vi.stubEnv("FEED_NEWS_SOURCE", "demo");
+  vi.stubEnv("TMDB_READ_ACCESS_TOKEN", "");
+  const { aggregateFeed } = await import("@/server/feed/aggregate");
+  const { parseRequest, parseSearch } = await import("@/server/feed/request");
+  const { aggregateTrending } = await import("@/server/feed/trending");
+  const { favorite } = await import("@/features/persistence/schema");
+  const feed = await aggregateFeed(parseRequest(new URLSearchParams("type=all&sources=news&category=technology&interests=programming"))!);
+  expect(feed).toMatchObject({ status: "success", newsMode: "demo", hasMore: false });
+  if (feed.status === "error") throw new Error("Demo feed unavailable");
+  expect(feed.items).toHaveLength(3);
+  expect(feed.items[0].id).toBe("demo-news:code");
+  for (const item of feed.items) {
+    const saved = favorite.parse({ savedAt: new Date().toISOString(), item }).item;
+    expect(saved).toMatchObject({ type: "news", tags: ["technology"], source: "Demo news · Fictional" });
+    expect(saved.externalUrl).toBeUndefined();
+  }
+  const search = await aggregateFeed(parseSearch(new URLSearchParams("type=news&q=LUNAR+orbit"))!);
+  expect(search).toMatchObject({ newsMode: "demo", items: [{ id: "demo-news:orbit" }] });
+  const general = { tags: ["general"] };
+  expect(await aggregateTrending()).toMatchObject({
+    sections: { newsapi: { status: "success", items: [general, general, general] } },
+  });
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("FEED_NEWS_SOURCE", "newsapi");
+  expect(await aggregateTrending()).toMatchObject({
+    sections: { newsapi: { status: "failed", error: "disabled" } },
+  });
+  expect(fetchMock).not.toHaveBeenCalled();
+});

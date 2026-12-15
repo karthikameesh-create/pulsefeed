@@ -46,7 +46,7 @@ Four smoke cases cover initial feed counts and unique headings, category request
 - Wheel scrolling exercises IntersectionObserver. Manual loading checks terminal count focus, failed-cursor retry and cancellation of focus transfer. Mock responses cover disabled news, total outage and TMDB recovery with a repeated headline. Per-endpoint promise gates control pending responses without sleeps.
 - Reduced-motion checks cover navigation, keyboard customization, card entry animation and document width at 320, 390, 768 and 1440 px.
 
-Remaining QA includes other engines, physical touch, assistive technology, first paint, longer content and live integration under permitted provider conditions. These checks do not certify accessibility or assignment compliance. CI, licensing review, TMDB attribution, quota safeguards, deployment, final assignment review and demo preparation remain open.
+Remaining QA includes other engines, physical touch, assistive technology, first paint, longer content and live integration under permitted provider conditions. These checks do not certify accessibility or assignment compliance. CI, licensing review, quota safeguards, deployment, final assignment review and demo preparation remain open.
 
 **Phase 6A.1 evidence** — Playwright 1.66.0 discovered eight tests and executed all eight against a clean Next.js 16.5.1 Turbopack production build. All eight passed with no retries. The first launch failed before assertions because Ubuntu lacked libnspr4, libnss3 and libasound2t64. The successful runs used temporary extracted libraries via LD_LIBRARY_PATH without installing OS packages. On a minimal WSL image, make those libraries available before running Chromium.
 
@@ -100,7 +100,7 @@ Storage is local to the browser profile and origin, readable by same-origin Java
 
 **Verification** — 258 tests across 14 files passed, including React hydration in jsdom, Strict Mode request counts, focus recovery and storage failures. ESLint and TypeScript passed. The Phase 5D.2 Turbopack build was blocked when the CSS worker could not bind a port. Repeat a clean production build and check Chromium with local fixtures. Reload For You, Settings and Favorites with saved bookmarks and empty or customized interests, check for React #418 and verify the first request. Confirm keyboard focus and announcements, restart persistence, dragging, reduced motion and responsive layouts in the browser. jsdom cannot establish production hydration or accessibility conformance.
 
-GitHub Actions CI remains open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
+GitHub Actions CI remains open. Release work includes deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
 
 ## Stack
 
@@ -184,7 +184,9 @@ For non-2xx NewsAPI responses, recognized codes in validated error envelopes tak
 
 Earlier manual checks returned HTTP 200 for NewsAPI and TMDB v3 API-key authentication. NewsAPI returned four technology articles for a requested five and reported 38 results. TMDB popular page 1 returned movie titles and reported 20,001 results. Later live checks verified TMDB Bearer authentication before Phase 4F.2. Automated tests mock remote calls. The provider tests cover normalization, authentication, pagination, configuration, malformed data, error isolation and simulated content. Vitest maps the server-only marker to Next’s bundled empty module because it runs outside Next’s resolver.
 
-The [NewsAPI Developer plan](https://newsapi.org/pricing) is for development and testing only. Staging and production use require a separate deployment decision. Before deployment, complete [TMDB attribution and approved logo placement](https://developer.themoviedb.org/docs/faq).
+The [NewsAPI Developer plan](https://newsapi.org/pricing) is for development and testing only. Use demo or disabled for staging and production.
+
+Phase 6B.2 completed [TMDB attribution](https://developer.themoviedb.org/docs/faq) in Settings → About & Credits. The required notice appears alongside the official logo, which opens TMDB in a new tab.
 
 ## Manual browser checks
 
@@ -214,9 +216,13 @@ Unknown, duplicate, empty or invalid parameters return HTTP 400 before provider 
 
 ### News policy and local checks
 
-News is disabled by default. Only `NODE_ENV=development` with the server setting `FEED_NEWS_SOURCE=newsapi` enables live news through this route. Use the existing server credential setup above. Production builds, including Vercel preview and production deployments, keep news disabled even with that setting. Keep development servers local. The Developer plan does not authorize public deployment. Revisit licensing and this guard before enabling deployed news. Feed, search and Trending check the shared server policy. Direct headline and Everything calls enforce it before reading a key or making a request.
+Set server-only `FEED_NEWS_SOURCE` and restart the server. Feed, Search and Trending share the same policy.
 
-Disabled news reports `newsMode: "disabled"` and a selected active news provider fails with `disabled`. Enabled news reports `newsMode: "newsapi"` even when credentials are missing or a request fails. There is no synthetic news fallback.
+- `disabled`, unset or unrecognized values disable news. Selected news reports `disabled` without reading credentials or making requests.
+- `demo` works locally and in production without a key. The 21 fictional stories cover seven categories, three each. Cards keep the “Demo news · Fictional” label in Favorites and have no external destination.
+- `newsapi` requires local development (`NODE_ENV=development`) and `NEWS_API_KEY`. Production blocks it even with a key. Live failures never trigger demo substitution.
+
+Feed and Search report the effective `newsMode` as `disabled`, `demo` or `newsapi`. The existing `newsapi` provider slot carries either enabled mode for compatibility.
 
 Run `npm run dev` and use these offline provider checks in another terminal.
 
@@ -294,7 +300,7 @@ News without approved artwork uses a full-width featured story or a compact stan
 
 The developer verified live NewsAPI integration (ten articles through the route) and reported browser checks. Social pagination and partial-failure behavior were verified. The pre-correction baseline passed lint, type checking, 121 tests across seven files and a clean production build with dynamic `/api/feed` and static dashboard routes.
 
-Phase 3D.2 passed 128 tests across seven files with mocked HTTP. At that milestone, browser checks and a fresh build were pending and network access blocked TMDB Bearer verification. TMDB attribution and an approved logo, public endpoint quota protection and the full original assignment cross-check remain open. Preview routes do not complete Phase 4–8 functionality.
+Phase 3D.2 passed 128 tests across seven files with mocked HTTP. At that milestone, browser checks and a fresh build were pending and network access blocked TMDB Bearer verification. Public endpoint quota protection and the full original assignment cross-check remain open. Preview routes do not complete Phase 4–8 functionality.
 
 ## Phase 3E community feed
 
@@ -339,7 +345,7 @@ The shared header keeps raw input local and submits a normalized query to the se
 
 Search ignores enabled sources, interests, headline category and movie genres. The aggregator runs selected providers concurrently and round-robins their native ordering without comparing relevance across sources.
 
-- NewsAPI uses `/v2/everything`, English, relevancy order, ten articles per page and the existing 100-result window. Server-side X-Api-Key authentication requires development mode and `FEED_NEWS_SOURCE=newsapi`. Deployed builds report disabled news. Public use requires suitable licensing.
+- NewsAPI uses `/v2/everything`, English, relevancy order, ten articles per page and the existing 100-result window. Server-side X-Api-Key authentication requires development mode and `FEED_NEWS_SOURCE=newsapi`. Demo search matches all query terms across title, description and category without calling NewsAPI.
 - TMDB uses bearer authentication at `/3/search/movie` with `en-US`, `include_adult=false` and native pages through page 500. Both remote searches reuse the normalizers, URL safeguards and eight-second timeout.
 - Social searches all 60 simulated posts before slicing six per page. Every distinct case-insensitive word must match. Each scores its best field, with four points for title, two for tags, category or author name, handle or descriptor, and one for description. A contiguous title phrase adds five points per distinct term. Ties retain dataset order.
 
@@ -369,7 +375,7 @@ Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and
 
 `GET /api/trending` accepts no parameters. The response contains an overall `status` and `sections.newsapi`, `sections.tmdb` and `sections.social`. Each section has a success or failed status, up to six unique normalized items and a safe error code on failure. Successful and partial results return 200, including empty lists. Unknown parameters return 400, complete provider failure returns 503 and internal errors return 500. Responses use `private, no-store`.
 
-- Recent headlines sorts the first ten general NewsAPI headlines by publication time, newest first. Missing or invalid dates come last. Ties keep provider order. This measures recency only. News requires development mode, `FEED_NEWS_SOURCE=newsapi` and a server key. Public use requires appropriate licensing.
+- Recent headlines sorts the first ten general NewsAPI headlines by publication time, newest first. Missing or invalid dates come last. Ties keep provider order. This measures recency only. Demo mode shows three undated general stories in dataset order. Live news requires development mode, `FEED_NEWS_SOURCE=newsapi` and a server key. Public use requires appropriate licensing.
 - Trending movies this week follows TMDB’s first English (en-US) page at `/3/trending/movie/week`, skipping malformed, explicitly adult and duplicate records. Ratings are display metadata.
 - High-engagement discussions ranks all 60 fictional posts by simulated likes + 2 × comments + 3 × shares. Missing counts contribute zero. Ties keep dataset order. Computation is local on each request.
 
