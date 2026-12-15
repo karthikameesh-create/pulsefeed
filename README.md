@@ -4,7 +4,7 @@ PulseFeed is a personalized content intelligence dashboard in development. Its g
 
 Built by Ameesh Karthik for the Software Development Engineer internship assignment at PGAGI Consultancy Pvt. Ltd.
 
-## Phase 6A.1 production browser checks
+## Phase 6A.2 production browser checks
 
 Vitest covers units, providers and dashboard integration. Playwright exercises the built React application in Chromium with controlled API responses. Use Node 24 and a POSIX shell (including WSL) with Chromium's system libraries available.
 
@@ -25,7 +25,7 @@ The project already includes the development dependency added with `npm install 
 | `npm run test:e2e:ui` | Debug interactively in Playwright UI |
 | `npm run test:e2e:report` | Serve the latest HTML report locally |
 
-Playwright starts `next start` on `http://127.0.0.1:3100`, waits up to 45 seconds for readiness and stops it after the run. Free that port first. Reuse is disabled and port 3000 stays separate. Two workers allow the two files to run concurrently while limiting WSL resource use. Each test has 30 seconds, zero retries and a fresh browser context with independent storage, handlers and request history.
+Playwright starts `next start` on `http://127.0.0.1:3100`, waits up to 45 seconds for readiness and stops it after the run. Free that port first. Reuse is disabled and port 3000 stays separate. Two workers allow spec files to run concurrently while limiting WSL resource use. Each test has 30 seconds, zero retries and a fresh browser context with independent storage, handlers and request history.
 
 Both the production command's build and the managed server explicitly set NEWS_API_KEY and TMDB_READ_ACCESS_TOKEN to empty strings. Process values take precedence over Next.js environment files. No provider setup is needed. Production NewsAPI restrictions remain in force. Successful news is synthetic browser data.
 
@@ -37,7 +37,16 @@ The terminal lists results. On failure inspect the HTML report's screenshot, tra
 
 Four smoke cases cover initial feed counts and unique headings, category requests and return to All, all four dashboard links, and the mobile drawer with document width checks at 390×844. Four direct loads of `/`, `/settings`, `/favorites` and `/trending` seed a schema-validated version-one record before navigation. Each checks light theme and the saved count. The route checks cover restored preferences, the saved movie, independent Trending content and exactly one initial feed query with science, news and social, and no interests parameter.
 
-Phase 6A.2 still needs search, bookmark edits, settings changes and reloads, reset focus, pagination and retry focus, provider failures and recovery, drag and keyboard ordering, and partial order restoration. Chromium at 1440×900 and one narrow viewport cannot establish cross-browser or touch support, first-paint behavior, assistive technology compatibility or accessibility conformance. Live provider integration is outside these tests. CI follows in Phase 7A.
+**Phase 6A.2 evidence** — Vitest passed 258 tests in 14 files. Playwright discovered 30 Chromium tests across eight files, including the eight original checks. The Turbopack production build passed. All 30 passed in 21.0 seconds and again in 21.9 seconds with two workers, zero retries and no skips. Neither run reported unexpected requests, browser errors or hydration failures. Two runs provide a basic repeatability check only. Run `npm run test:e2e:prod` to build and test, then `npm run test:e2e` to repeat against the same build.
+
+- Settings tests check source locking, interests, category, effective requests, explicit browsing and reset without losing bookmarks or saved order. Theme checks cover Light, Dark, persisted System, live scheme changes and feed cache reuse.
+- Search tests control the 400 ms debounce, verify normalized requests, release a delayed News response after Movies renders, and exercise cross-route Enter, empty results, Clear and Escape.
+- Favorites tests save from For You and Trending, filter, reload and remove with focus recovery. Storage regressions cover malformed JSON, future versions and a runtime movie with a 16,385-character description that must leave existing bookmarks and subsequent saves intact.
+- Native Chromium handle dragging and keyboard moves check exact order, pinned news, bookmark identity, boundaries, announcements and both reset focus targets. Two-page edits preserve unavailable IDs through partial restoration, another reload and reset.
+- Wheel scrolling exercises IntersectionObserver. Manual loading checks terminal count focus, failed-cursor retry and cancellation of focus transfer. Mock responses cover disabled news, total outage and TMDB recovery with a repeated headline. Per-endpoint promise gates control pending responses without sleeps.
+- Reduced-motion checks cover navigation, keyboard customization, card entry animation and document width at 320, 390, 768 and 1440 px.
+
+Remaining QA includes other engines, physical touch, assistive technology, first paint, longer content and live integration under permitted provider conditions. These checks do not certify accessibility or assignment compliance. CI, licensing review, TMDB attribution, quota safeguards, deployment, final assignment review and demo preparation remain open.
 
 **Phase 6A.1 evidence** — Playwright 1.66.0 discovered eight tests and executed all eight against a clean Next.js 16.5.1 Turbopack production build. All eight passed with no retries. The first launch failed before assertions because Ubuntu lacked libnspr4, libnss3 and libasound2t64. The successful runs used temporary extracted libraries via LD_LIBRARY_PATH without installing OS packages. On a minimal WSL image, make those libraries available before running Chromium.
 
@@ -91,7 +100,7 @@ Storage is local to the browser profile and origin, readable by same-origin Java
 
 **Verification** — 258 tests across 14 files passed, including React hydration in jsdom, Strict Mode request counts, focus recovery and storage failures. ESLint and TypeScript passed. The Phase 5D.2 Turbopack build was blocked when the CSS worker could not bind a port. Repeat a clean production build and check Chromium with local fixtures. Reload For You, Settings and Favorites with saved bookmarks and empty or customized interests, check for React #418 and verify the first request. Confirm keyboard focus and announcements, restart persistence, dragging, reduced motion and responsive layouts in the browser. jsdom cannot establish production hydration or accessibility conformance.
 
-Detailed Playwright workflows and GitHub Actions CI remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
+GitHub Actions CI remains open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
 
 ## Stack
 

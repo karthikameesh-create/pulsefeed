@@ -4,7 +4,7 @@ import type { FeedProvider, FeedResponse, ProviderStatus } from "@/types/feed";
 import type { TrendingResponse, TrendingSection } from "@/types/trending";
 import { first, second } from "./content";
 
-export type Scenario = "success" | "partial" | "disabled" | "failure" | "failedContinuation";
+export type Scenario = "success" | "partial" | "disabled" | "failure" | "failedContinuation" | "oversized" | "recovered";
 const providers = { news: "newsapi", movie: "tmdb", social: "social" } as const;
 
 function status(provider: FeedProvider, scenario: Scenario): ProviderStatus {
@@ -57,7 +57,16 @@ export function feed(url: URL, scenario: Scenario): FeedResponse {
     states[providers[item.type]].status === "success" && item.title.toLowerCase().includes(q);
   const initial = first.filter(matches);
   const remaining = second.filter(matches);
-  const items = continuation || !initial.length ? remaining : initial;
+  let items = continuation || !initial.length ? remaining : initial;
+  if (scenario === "oversized") {
+    items = items.map(item => item.type === "movie" && item.id === "movie-0"
+      ? { ...item, description: "x".repeat(16385) } : item);
+  }
+  if (scenario === "recovered" && continuation) {
+    // Retry page one of TMDB alongside advancing sources and a repeated headline.
+    items = [...initial.filter(item => item.type === "movie" || item.id === "news-0"),
+      ...remaining.filter(item => item.type !== "movie")];
+  }
   const pagination = !continuation && initial.length && remaining.length
     ? { hasMore: true as const, nextCursor: cursorFor(url) } : terminal;
   return {

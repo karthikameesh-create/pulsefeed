@@ -40,6 +40,7 @@ export async function installMocks(context: BrowserContext, origin: string, erro
   const requests: { path: Endpoint; query: Record<string, string> }[] = [];
   const scenarios: Partial<Record<Endpoint, Scenario>> = {};
   const delays: Partial<Record<Endpoint, number>> = {};
+  const gates: Partial<Record<Endpoint, Promise<void>>> = {};
   const issued = new Set<string>();
   const expectedFailures = new Set<string>();
 
@@ -70,10 +71,11 @@ export async function installMocks(context: BrowserContext, origin: string, erro
     requests.push({ path, query: Object.fromEntries(searchParams) });
     const scenario = scenarios[path] ?? "success";
     const body = path === "/api/trending" ? trending(scenario) : feed(url, scenario);
+    if (gates[path]) await gates[path];
     if (delays[path]) await delay(delays[path]);
     if ("nextCursor" in body && body.nextCursor) issued.add(body.nextCursor);
     if (body.status === "error") expectedFailures.add(request.url());
     await route.fulfill({ status: body.status === "error" ? 503 : 200, json: body });
   });
-  return { requests, scenarios, delays, expectedFailures };
+  return { requests, scenarios, delays, gates, expectedFailures };
 }
