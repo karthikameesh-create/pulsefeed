@@ -195,6 +195,47 @@ it("shows news sources, movie ratings and social identities in their respective 
   expect(social).toHaveTextContent("Field notes");
 });
 
+it("links featured news and movies independently of bookmarks and hides links while ordering", async () => {
+  const user = userEvent.setup();
+  const article = "https://publisher.example/story?id=42";
+  const movie = "https://www.themoviedb.org/movie/42";
+  api.mockResolvedValueOnce(page([
+    { ...sampleFeed[0], externalUrl: article },
+    { ...sampleFeed[2], id: "tmdb:42", externalUrl: movie },
+    sampleFeed[3],
+  ]));
+  renderFeed();
+  const read = await screen.findByRole("link", { name: /Read full article/ });
+  const view = screen.getByRole("link", { name: /View on TMDB/ });
+  expect(read).toHaveAttribute("href", article);
+  expect(view).toHaveAttribute("href", movie);
+  for (const link of [read, view]) {
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  }
+  const navigate = vi.fn();
+  read.addEventListener("click", navigate);
+  const bookmark = screen.getByRole("button", { name: "Bookmark " + sampleFeed[0].title });
+  await user.click(bookmark);
+  expect(bookmark).toHaveAttribute("aria-pressed", "true");
+  expect(navigate).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Customize order" }));
+  expect(screen.queryByRole("link", { name: /Read full article|View on TMDB/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  expect(screen.getAllByRole("link", { name: /Read full article|View on TMDB/ })).toHaveLength(2);
+});
+
+it("omits missing, unsafe, credentialed, malformed and misleading card destinations", () => {
+  render(<StoreProvider>
+    {[undefined, "javascript:alert(1)", "https://user:pass@example.org", "https://[bad"].map(externalUrl =>
+      <ContentCard key={externalUrl ?? "missing"} item={{ ...sampleFeed[0], externalUrl }} />
+    )}
+    <ContentCard item={{ ...sampleFeed[2], externalUrl: "https://example.org/movie/42" }} />
+    <ContentCard item={{ ...sampleFeed[3], externalUrl: "https://example.org/post" }} />
+  </StoreProvider>);
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
 it("explains the empty collection and links back to the feed", () => {
   render(<StoreProvider><FavoritesPage /></StoreProvider>);
 

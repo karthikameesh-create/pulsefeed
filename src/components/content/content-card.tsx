@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { BookmarkButton } from "@/features/favorites/bookmark-button";
-import { Film, Heart, MessageSquare, Newspaper, Share2, Star } from "lucide-react";
+import { isExternalUrl } from "@/lib/external-url";
+import { ExternalLink, Film, Heart, MessageSquare, Newspaper, Share2, Star } from "lucide-react";
 import type { ContentItem, MovieRecommendation, NewsArticle, SocialMediaPost } from "@/types/content";
 import { ContentImage, NewsArt } from "./content-image";
 
@@ -47,9 +48,26 @@ function Tags({ tags }: { tags: readonly string[] }) {
   );
 }
 
-type CardProps<T> = { item: T; header: ReactNode };
+function CardLink({ item }: { item: NewsArticle | MovieRecommendation }) {
+  const href = item.externalUrl;
+  if (!href || !isExternalUrl(href)) return null;
+  if (item.type === "movie") {
+    const match = /^https:\/\/www\.themoviedb\.org\/movie\/([1-9]\d*)$/.exec(href);
+    if (!match || (item.id.startsWith("tmdb:") && item.id !== `tmdb:${match[1]}`)) return null;
+  }
 
-function NewsCard({ item, featured, header }: CardProps<NewsArticle> & { featured: boolean }) {
+  return (
+    <a className="card-link" href={href} target="_blank" rel="noopener noreferrer" draggable={false}>
+      {item.type === "news" ? "Read full article" : "View on TMDB"}
+      <ExternalLink size={14} aria-hidden="true" />
+      <span className="sr-only"> for {item.title} (opens in a new tab)</span>
+    </a>
+  );
+}
+
+type CardProps<T> = { item: T; header: ReactNode; editing?: boolean };
+
+function NewsCard({ item, featured, header, editing }: CardProps<NewsArticle> & { featured: boolean }) {
   return (
     <article className={featured ? "content-card featured-card" : "content-card news-card"}>
       <NewsArt src={item.imageUrl} featured={featured} />
@@ -61,13 +79,14 @@ function NewsCard({ item, featured, header }: CardProps<NewsArticle> & { feature
         <div className="card-meta">
           <span>{item.source}</span>
           <PublishedAt value={item.publishedAt} />
+          {!editing && <CardLink item={item} />}
         </div>
       </div>
     </article>
   );
 }
 
-function MovieCard({ item, header }: CardProps<MovieRecommendation>) {
+function MovieCard({ item, header, editing }: CardProps<MovieRecommendation>) {
   return (
     <article className="content-card movie-card">
       <div className="card-body">
@@ -91,7 +110,10 @@ function MovieCard({ item, header }: CardProps<MovieRecommendation>) {
         </div>
         <p className="card-description">{item.description}</p>
         <Tags tags={item.tags} />
-        <div className="card-meta"><span>{item.source}</span></div>
+        <div className="card-meta">
+          <span>{item.source}</span>
+          {!editing && <CardLink item={item} />}
+        </div>
       </div>
     </article>
   );
@@ -134,9 +156,10 @@ function SocialCard({ item, header }: CardProps<SocialMediaPost>) {
   );
 }
 
-export function ContentCard({ item, featured = false, onRemove }: {
+export function ContentCard({ item, featured = false, editing = false, onRemove }: {
   item: ContentItem;
   featured?: boolean;
+  editing?: boolean;
   onRemove?: () => void;
 }) {
   const header = (
@@ -153,8 +176,8 @@ export function ContentCard({ item, featured = false, onRemove }: {
   );
 
   switch (item.type) {
-    case "news": return <NewsCard header={header} item={item} featured={featured} />;
-    case "movie": return <MovieCard header={header} item={item} />;
+    case "news": return <NewsCard editing={editing} header={header} item={item} featured={featured} />;
+    case "movie": return <MovieCard editing={editing} header={header} item={item} />;
     case "social": return <SocialCard header={header} item={item} />;
   }
 }

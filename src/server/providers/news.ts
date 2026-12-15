@@ -2,6 +2,7 @@ import "server-only";
 import { newsEnabled } from "./news-policy";
 import { searchTerm, newsCategory, resultWindow } from "./options";
 import { createHash } from "node:crypto";
+import { isExternalUrl } from "@/lib/external-url";
 import { z } from "zod";
 import type { NewsArticle } from "@/types/content";
 import type { ProviderError, ProviderResult } from "./contract";
@@ -22,10 +23,7 @@ const envelope = z.discriminatedUnion("status", [
   errorEnvelope,
 ]);
 
-const link = z.string().trim().regex(/^https?:\/\/[^/\s]/i).refine((value) => {
-  const url = URL.parse(value);
-  return url && !url.username && !url.password && !/[\s\\]/.test(value);
-});
+const link = z.string().trim().refine(isExternalUrl);
 const article = z.object({
   title: z.string().trim().min(1).refine((title) => title !== "[Removed]"),
   url: link,

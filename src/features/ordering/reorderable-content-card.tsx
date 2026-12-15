@@ -27,7 +27,7 @@ export function ReorderableContentCard({ editing, order, reduced, ...props }: Ca
     <motion.li ref={row} layout="position" layoutDependency={order}
       transition={{ layout: reduced ? { type: false } : { duration: 0.27, ease: "easeOut" } }}>
       {editing && <OrderControls {...props} row={row} />}
-      <ContentCard item={props.items[props.index]} />
+      <ContentCard item={props.items[props.index]} editing={editing} />
     </motion.li>
   );
 }

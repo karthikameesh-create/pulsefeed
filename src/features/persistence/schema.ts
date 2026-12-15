@@ -1,3 +1,4 @@
+import { isExternalUrl } from "@/lib/external-url";
 import { z } from "zod";
 import { isPoster, localArt } from "@/components/content/image-policy";
 import { newsCategories, socialCategories } from "@/types/content";
@@ -24,15 +25,7 @@ const preferences = z.object({
 
 const label = z.string().max(512).refine(value => !!value.trim());
 const id = label.refine(value => !(value in Object.prototype));
-const link = z.string().max(4096).refine(value => {
-  if (!/^https?:\/\/[^/\s]/i.test(value) || /[\s\\]/.test(value)) return false;
-  try {
-    const url = new URL(value);
-    return !url.username && !url.password;
-  } catch {
-    return false;
-  }
-});
+const link = z.string().max(4096).refine(isExternalUrl);
 const fields = {
   id, title: z.string().max(2048).refine(value => !!value.trim()),
   description: z.string().max(16384), source: label,

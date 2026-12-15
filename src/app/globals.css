@@ -298,6 +298,8 @@ html:has(.mobile-drawer[open]) { overflow: hidden; }
 .featured-entry { grid-column: 1 / -1; }
 
 .content-card {
+  position: relative;
+  isolation: isolate;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -405,6 +407,17 @@ html:has(.mobile-drawer[open]) { overflow: hidden; }
 .card-header { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .card-header:has(> [role="alert"]) { flex-wrap: wrap; }
 .card-header > [role="alert"] { flex-basis: 100%; }
+/* Stretch the native link across the card, below its independent controls. */
+.card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--accent-soft);
+  font-weight: 600;
+}
+.card-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.card-link:hover, .card-link:focus-visible { text-decoration: underline; }
+.bookmark-button, .card-header > [role="alert"] { z-index: 2; }
 .bookmark-button { flex: none; }
 .bookmark-button[aria-pressed="true"] { color: var(--accent-soft); }
 .favorite-count { margin-inline-start: auto; font-variant-numeric: tabular-nums; font-size: 0.8rem; }

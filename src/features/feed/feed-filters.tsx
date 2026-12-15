@@ -169,7 +169,7 @@ export function FeedFilters() {
               <h2 id="feed-items" className="sr-only">Feed items</h2>
               {context ? (
                 <>
-                  {featured && <ContentCard item={featured} featured />}
+                  {featured && <ContentCard item={featured} featured editing={editing === context} />}
                   <FeedGrid key={context} context={context} items={featured ? visible.slice(1) : visible}
                     editing={editing === context} toggle={() => setEditing(editing ? null : context)} />
                 </>
