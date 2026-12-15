@@ -4,6 +4,12 @@ PulseFeed is a personalized content intelligence dashboard in development. Its g
 
 Built by Ameesh Karthik for the Software Development Engineer internship assignment at PGAGI Consultancy Pvt. Ltd.
 
+## Continuous integration
+
+[GitHub Actions](.github/workflows/ci.yml) runs on pushes to `main`, pull requests targeting `main`, and manual dispatch. On Ubuntu with Node.js 24, it runs `npm ci`, lint, type checking, and Vitest. It then installs Chromium and its system dependencies and runs `npm run test:e2e:prod` to build once and test the production app.
+
+CI disables live news and leaves both API credentials empty. Playwright intercepts API requests, so no repository secrets are needed. Failed browser runs retain the HTML report, screenshots, and traces for seven days.
+
 ## Phase 6A.2 production browser checks
 
 Vitest covers units, providers and dashboard integration. Playwright exercises the built React application in Chromium with controlled API responses. Use Node 24 and a POSIX shell (including WSL) with Chromium's system libraries available.
