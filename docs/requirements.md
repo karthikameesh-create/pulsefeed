@@ -2,6 +2,16 @@
 
 This tracker reflects the available assignment summary. Cross-check it against the original PGAGI Consultancy Pvt. Ltd. assignment before final submission.
 
+## Phase 6A.1 production browser checks
+
+**Phase 6A.1 evidence** — Playwright 1.66.0 discovered eight tests and executed all eight against a clean Next.js 16.5.1 Turbopack production build. All eight passed with no retries. The first launch failed before assertions because Ubuntu lacked libnspr4, libnss3 and libasound2t64. The successful runs used temporary extracted libraries via LD_LIBRARY_PATH without installing OS packages. On a minimal WSL image, make those libraries available before running Chromium.
+
+Four smoke tests verify initial feed uniqueness and loading, category requests, dashboard routes and a 390×844 drawer with width checks. Four direct navigation tests restore a version-one bookmark and preferences on every route and check for React #418, console failures and uncaught errors. For You must use the restored query immediately.
+
+See the [Playwright runbook](../README.md#phase-6a1-production-browser-checks) for installation, debugging scripts and diagnostics. Run `npm ci`, `npx playwright install chromium` and `npm run test:e2e:prod`. The suite builds once, starts a dedicated production server on 127.0.0.1 port 3100 and isolates storage and mocks per test. Blank provider credentials and browser interception keep feed, search and Trending offline from providers. Use `npm run test:e2e:report` for results and failure traces.
+
+Phase 6A.2 remains open for search, preference and bookmark edits, refresh persistence, reset and pagination focus, failure recovery, native drag, keyboard reordering and partial restoration. Cross-browser, broader responsive, screen reader, motion and keyboard checks remain open. These results do not establish accessibility or assignment compliance.
+
 ## Phase 5A feed ordering
 
 **Customize order** applies to loaded For You cards in All, News, Movies and Social. A leading news story in the original unique results stays featured outside the grid. Search keeps relevance order, Trending keeps provider rankings and Favorites stays newest first.
@@ -52,7 +62,7 @@ Storage is local to the browser profile and origin, readable by same-origin Java
 
 **Verification** — 258 tests across 14 files passed, including React hydration in jsdom, Strict Mode request counts, focus recovery and storage failures. ESLint and TypeScript passed. The Phase 5D.2 Turbopack build was blocked when the CSS worker could not bind a port. Repeat a clean production build and check Chromium with local fixtures. Reload For You, Settings and Favorites with saved bookmarks and empty or customized interests, check for React #418 and verify the first request. Confirm keyboard focus and announcements, restart persistence, dragging, reduced motion and responsive layouts in the browser. jsdom cannot establish production hydration or accessibility conformance.
 
-Playwright E2E and GitHub Actions CI remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
+Detailed Playwright workflows and GitHub Actions CI remain open. Release work includes a public NewsAPI licensing strategy, TMDB attribution, deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
 
 The [source layout](../README.md#architecture) separates dashboard and API routes in `src/app`, session features in `src/features`, RTK Query endpoints in `src/services` and provider policies, ranking and aggregation in `src/server`.
 
@@ -65,7 +75,7 @@ The [source layout](../README.md#architecture) separates dashboard and API route
 | 3 | NewsAPI integration | In Progress | Server headlines provider tested with mocks. Feed route implemented. Dashboard connected. Developer verified ten live headlines through the route. |
 | 4 | TMDB integration | In Progress | Popular and genre discovery requests tested with mocks. Feed route implemented. Dashboard connected. Live Bearer verification passed before Phase 4F.2. Attribution remains open. |
 | 5 | Mock social media API | In Progress | Deterministic simulated provider implemented separately from fixtures. Available via the feed route. |
-| 6 | Personalized unified content feed | In Progress | Preference-aware retrieval and deterministic ranking implemented. Browser verification remains. |
+| 6 | Personalized unified content feed | In Progress | Restored initial query verified in Chromium. Broader personalization checks remain. |
 | 7 | Responsive sidebar and header | In Progress | Shared shell, active links, skip link, and native modal navigation are implemented. Each route has a distinct document title for route announcements. jsdom tests cover drawer dismissal and focus transfer to the active desktop link at the breakpoint. Browser viewport and native keyboard checks remain. |
 | 8 | Trending section | Verified | Three dynamic sections with up to six items each. Automated tests cover ranking, caching, partial failures, retry and bookmarks. |
 | 9 | Favorites section | Verified | Browser-local bookmarks, filtering, cache independence, accessible removal and navigation counts have automated coverage. Browser checks remain. |
@@ -79,7 +89,7 @@ The [source layout](../README.md#architecture) separates dashboard and API route
 | 17 | Loading, error, empty and partial API failure states | In Progress | Reusable skeleton, error, empty, and image fallback components exist. Tests cover retry, the Favorites empty state, and image fallback. Dashboard tests cover partial results, disabled news and retries. |
 | 18 | Server-side API key management | In Progress | Server-only providers read keys on demand. Mock tests verify missing keys and sanitized failures. Route redaction tested. Review deployment logging before release. |
 | 19 | Unit and integration testing | Verified | Phase 4A passed 139 tests across seven files, including the original provider and dashboard suites, covering the foundation, dashboard routes and navigation, fixture counts, unique IDs, Trending membership, filtering, content cards, preferences, and UI states. |
-| 20 | Playwright E2E testing | Pending | Configure and run browser flows. |
+| 20 | Playwright E2E testing | In Progress | Eight production Chromium checks passed. Detailed workflows remain. |
 | 21 | GitHub Actions CI | Pending | Configure continuous integration. |
 | 22 | Vercel deployment | Pending | Deploy and verify the dashboard. |
 | 23 | Professional README and documentation | In Progress | Final review remains. The README covers setup, routes, phase scope, and manual browser checks. This tracker covers all 27 summary items. |
