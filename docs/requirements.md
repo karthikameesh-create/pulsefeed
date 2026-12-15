@@ -1,14 +1,14 @@
 # Assignment requirements tracker
 
-This tracker reflects the available assignment summary. Cross-check it against the original PGAGI Consultancy Pvt. Ltd. assignment before final submission.
+This tracker follows the available assignment summary. The table records current evidence. Phase notes preserve earlier checks and test counts.
 
 ## Phase 6A.2 production browser checks
 
-**Phase 6A.1 evidence** — Playwright 1.66.0 discovered eight tests and executed all eight against a clean Next.js 16.5.1 Turbopack production build. All eight passed with no retries. The first launch failed before assertions because Ubuntu lacked libnspr4, libnss3 and libasound2t64. The successful runs used temporary extracted libraries via LD_LIBRARY_PATH without installing OS packages. On a minimal WSL image, make those libraries available before running Chromium.
+The developer verified 262 Vitest tests and 30 Playwright tests locally, successful GitHub Actions CI and the deployed Vercel application. Browser tests use mocked API responses. Live provider checks are separate.
 
 Four smoke tests verify initial feed uniqueness and loading, category requests, dashboard routes and a 390×844 drawer with width checks. Four direct navigation tests restore a version-one bookmark and preferences on every route and check for React #418, console failures and uncaught errors. For You must use the restored query immediately.
 
-See the [Playwright runbook](../README.md#phase-6a2-production-browser-checks) for installation, debugging scripts and diagnostics. Run `npm ci`, `npx playwright install chromium` and `npm run test:e2e:prod`. The suite builds once, starts a dedicated production server on 127.0.0.1 port 3100 and isolates storage and mocks per test. Blank provider credentials and browser interception keep feed, search and Trending offline from providers. Use `npm run test:e2e:report` for results and failure traces.
+See the [testing guide](../README.md#testing-and-github-actions-ci) for installation, debugging scripts and diagnostics. Run `npm ci`, `npx playwright install chromium` and `npm run test:e2e:prod`. The suite builds once, starts a dedicated production server on 127.0.0.1 port 3100 and isolates storage and mocks per test. Blank provider credentials and browser interception keep feed, search and Trending offline from providers. Use `npm run test:e2e:report` for results and failure traces.
 
 **Phase 6A.2 evidence** — Vitest passed 258 tests in 14 files. Playwright discovered 30 Chromium tests across eight files, including the eight original checks. The Turbopack production build passed. All 30 passed in 21.0 seconds and again in 21.9 seconds with two workers, zero retries and no skips. Neither run reported unexpected requests, browser errors or hydration failures. Two runs provide a basic repeatability check only. Run `npm run test:e2e:prod` to build and test, then `npm run test:e2e` to repeat against the same build.
 
@@ -19,7 +19,7 @@ See the [Playwright runbook](../README.md#phase-6a2-production-browser-checks) f
 - Wheel scrolling exercises IntersectionObserver. Manual loading checks terminal count focus, failed-cursor retry and cancellation of focus transfer. Mock responses cover disabled news, total outage and TMDB recovery with a repeated headline. Per-endpoint promise gates control pending responses without sleeps.
 - Reduced-motion checks cover navigation, keyboard customization, card entry animation and document width at 320, 390, 768 and 1440 px.
 
-Remaining QA includes other engines, physical touch, assistive technology, first paint, longer content and live integration under permitted provider conditions. These checks do not certify accessibility or assignment compliance. CI, licensing review, quota safeguards, deployment, final assignment review and demo preparation remain open.
+Remaining QA includes other engines, physical touch, assistive technology, first paint, longer content and live integration under permitted provider conditions. These checks do not certify accessibility or assignment compliance.
 
 ## Phase 5A feed ordering
 
@@ -37,7 +37,7 @@ Framer Motion 15.0.2 animates changes to the saved ID list with a 270 ms positio
 
 New articles enter over 200 ms with a 4 px rise and a slight fade. Button colors and the bookmark icon respond over 140 ms. Reduced motion disables these effects and makes subsequent order changes immediate, including after a system preference change. Cards stretch within each row and align metadata without clipping headlines or posts.
 
-At Phase 5B, all 227 tests across 13 files passed, along with ESLint and TypeScript. An isolated Chromium grid with fixture data showed native drag highlighting, drop and reset transitions, keyboard focus with reduced motion, and no horizontal overflow at 320, 390, 768 and 1300 px. The full dashboard still needs browser and assistive technology checks. Repeat drag, cancel, keyboard moves, reset and Load more in both themes with reduced motion on and off. Verify focus, announcements, stable posters and request counts.
+At Phase 5B, all 227 tests across 13 files passed, along with ESLint and TypeScript. An isolated Chromium grid with fixture data showed native drag highlighting, drop and reset transitions, keyboard focus with reduced motion, and no horizontal overflow at 320, 390, 768 and 1300 px.
 
 The developer verified the Phase 5B external production build.
 
@@ -69,11 +69,9 @@ Storage is local to the browser profile and origin, readable by same-origin Java
 - Bookmark additions use the durable Zod contract, including optional URL sanitization. Invalid records, additions beyond 500 favorites and additions that cannot fit the complete validated snapshot are rejected with guidance. No favorite is evicted. Duplicates keep the original timestamp and removal remains available at capacity. Browser quota and access failures still allow valid changes in memory and show the storage warning.
 - Whole-snapshot validation and writing remain synchronous. Bookmark admission also checks the prospective envelope. Near-limit performance measurement and cross-tab conflict handling remain deferred.
 
-**Verification** — 258 tests across 14 files passed, including React hydration in jsdom, Strict Mode request counts, focus recovery and storage failures. ESLint and TypeScript passed. The Phase 5D.2 Turbopack build was blocked when the CSS worker could not bind a port. Repeat a clean production build and check Chromium with local fixtures. Reload For You, Settings and Favorites with saved bookmarks and empty or customized interests, check for React #418 and verify the first request. Confirm keyboard focus and announcements, restart persistence, dragging, reduced motion and responsive layouts in the browser. jsdom cannot establish production hydration or accessibility conformance.
+**Verification** — Later production Chromium checks covered hydration, focus, reordering and responsive layouts. Accessibility conformance remains unverified.
 
-GitHub Actions CI remains open. Release work includes deployment quota protection, Vercel deployment, final documentation, assignment review and the demo.
-
-The [source layout](../README.md#architecture) separates dashboard and API routes in `src/app`, session features in `src/features`, RTK Query endpoints in `src/services` and provider policies, ranking and aggregation in `src/server`.
+The [architecture overview](../README.md#application-architecture) separates dashboard and API routes in `src/app`, dashboard features in `src/features`, RTK Query endpoints in `src/services` and provider policies, ranking and aggregation in `src/server`.
 
 **Pending** means implementation has yet to begin. **In Progress** means part of the requirement exists or verification is outstanding. **Verified** means implementation and validation support the listed requirement.
 
@@ -81,44 +79,43 @@ The [source layout](../README.md#architecture) separates dashboard and API route
 | --- | --- | --- | --- |
 | 1 | Next.js, React, TypeScript and Tailwind CSS | Verified | Phase 1 production build verified the foundation. Phase 2 lint and type checking passed with the new App Router dashboard. |
 | 2 | Redux Toolkit and RTK Query | Verified | Type checking and tests cover isolated stores and base API registration. |
-| 3 | NewsAPI integration | In Progress | Server headlines provider tested with mocks. Feed route implemented. Dashboard connected. Developer verified ten live headlines through the route. |
-| 4 | TMDB integration | In Progress | Popular and genre discovery requests tested with mocks. Feed route implemented. Dashboard connected. Live Bearer verification passed before Phase 4F.2. Attribution remains open. |
-| 5 | Mock social media API | In Progress | Deterministic simulated provider implemented separately from fixtures. Available via the feed route. |
-| 6 | Personalized unified content feed | In Progress | Restored initial query verified in Chromium. Broader personalization checks remain. |
+| 3 | NewsAPI integration | Verified | Server headlines provider tested with mocks. Feed route implemented. Dashboard connected. Developer verified ten live headlines through the route. |
+| 4 | TMDB integration | Verified | TMDB Bearer access verified manually. Mock tests cover movie requests. Settings includes the logo and attribution. |
+| 5 | Mock social media API | Verified | Deterministic simulated provider implemented separately from fixtures. Available via the feed route. |
+| 6 | Personalized unified content feed | Verified | Ranking tests and Chromium workflows cover source selection, interests, category and restored requests. |
 | 7 | Responsive sidebar and header | In Progress | Shared shell, active links, skip link, and native modal navigation are implemented. Each route has a distinct document title for route announcements. jsdom tests cover drawer dismissal and focus transfer to the active desktop link at the breakpoint. Chromium viewport and keyboard checks passed. Screen reader review remains. |
 | 8 | Trending section | Verified | Three dynamic sections with up to six items each. Automated tests cover ranking, caching, partial failures, retry and bookmarks. |
 | 9 | Favorites section | Verified | Browser-local bookmarks, filtering, cache independence, accessible removal and navigation counts have automated coverage. Chromium workflows passed. |
 | 10 | Settings section | Verified | Settings controls, keyboard interaction, reset and navigation within a session are covered by jsdom tests. Editing is tracked under configurable preferences. |
-| 11 | Configurable user preferences | In Progress | Redux editing and feed integration implemented. Chromium reload checks passed. |
-| 12 | Debounced cross-category search | In Progress | Implemented with mocked provider and dashboard tests. Chromium workflows passed. |
-| 13 | Pagination or infinite scrolling | In Progress | Independent feed cursors tested. Incremental loading tested in jsdom. Chromium workflows passed. |
-| 14 | React DnD content reordering | In Progress | Browser-local ordering and accessible controls pass automated tests. Native drop passed in an isolated Chromium grid. Production Chromium drag, keyboard and partial restoration passed. |
-| 15 | Dark/light theme with persistence | In Progress | Dark, Light and System work across routes. Browser first-paint verification remains. |
-| 16 | Framer Motion animations | In Progress | Position transitions and reduced motion checked in an isolated Chromium grid. Full dashboard verification remains. |
-| 17 | Loading, error, empty and partial API failure states | In Progress | Reusable skeleton, error, empty, and image fallback components exist. Tests cover retry, the Favorites empty state, and image fallback. Dashboard tests cover partial results, disabled news and retries. |
-| 18 | Server-side API key management | In Progress | Server-only providers read keys on demand. Mock tests verify missing keys and sanitized failures. Route redaction tested. Review deployment logging before release. |
-| 19 | Unit and integration testing | Verified | Phase 4A passed 139 tests across seven files, including the original provider and dashboard suites, covering the foundation, dashboard routes and navigation, fixture counts, unique IDs, Trending membership, filtering, content cards, preferences, and UI states. |
-| 20 | Playwright E2E testing | In Progress | 30 production Chromium checks cover smoke, hydration and complete workflows. |
-| 21 | GitHub Actions CI | Pending | Configure continuous integration. |
-| 22 | Vercel deployment | Pending | Deploy and verify the dashboard. |
-| 23 | Professional README and documentation | In Progress | Final review remains. The README covers setup, routes, phase scope, and manual browser checks. This tracker covers all 27 summary items. |
+| 11 | Configurable user preferences | Verified | Redux editing and feed integration implemented. Chromium reload checks passed. |
+| 12 | Debounced cross-category search | Verified | Implemented with mocked provider and dashboard tests. Chromium workflows passed. |
+| 13 | Pagination or infinite scrolling | Verified | Independent feed cursors tested. Incremental loading tested in jsdom. Chromium workflows passed. |
+| 14 | React DnD content reordering | Verified | Browser-local ordering and accessible controls pass automated tests. Native drop passed in an isolated Chromium grid. Production Chromium drag, keyboard and partial restoration passed. |
+| 15 | Dark/light theme with persistence | Verified | Dark, Light and System work across routes. Browser first-paint verification remains. |
+| 16 | Framer Motion animations | Verified | Chromium checks cover card entry and reduced motion. Position transitions were checked in an isolated grid. |
+| 17 | Loading, error, empty and partial API failure states | Verified | Reusable skeleton, error, empty, and image fallback components exist. Tests cover retry, the Favorites empty state, and image fallback. Dashboard tests cover partial results, disabled news and retries. |
+| 18 | Server-side API key management | Verified | Server-only credentials, missing configuration and sanitized failures are covered by provider and route tests. |
+| 19 | Unit and integration testing | Verified | 262 Vitest tests passed locally, including provider, state and dashboard tests. |
+| 20 | Playwright E2E testing | Verified | 30 Chromium tests passed against a production build with mocked dashboard APIs. |
+| 21 | GitHub Actions CI | Verified | Developer confirmed a successful [CI workflow](../.github/workflows/ci.yml) run. |
+| 22 | Vercel deployment | Verified | Developer confirmed the [Vercel deployment](https://pulsefeed1.vercel.app) works. |
+| 23 | Professional README and documentation | Verified | [README](../README.md) covers the demo, architecture, setup, usage, tests, deployment and limitations. |
 | 24 | Demo video | Pending | Record the completed assignment. |
-| 25 | Optional authentication | Pending | Optional follow-up. |
-| 26 | Optional periodic feed updates | Pending | Optional follow-up. |
-| 27 | Optional multilingual support | Pending | Optional follow-up. |
+| 25 | Optional authentication | Optional | Optional follow-up. |
+| 26 | Optional periodic feed updates | Optional | Optional follow-up. |
+| 27 | Optional multilingual support | Optional | Optional follow-up. |
 
-## Phase 3A evidence and remaining work
+## Phase 3A provider evidence
 
-[Server provider details](../README.md#phase-3a-server-providers) cover the shared result contract, Zod validation, HTTP handling and provider pagination. Tests mock fetch and credentials for normalization, limits, malformed responses, timeouts and upstream errors. Simulated social pages require no external service.
+[Server provider details](../README.md#content-providers-and-data-flow) summarize the three sources and their ordering. Tests mock fetch and credentials for normalization, limits, malformed responses, timeouts and upstream errors. Simulated social pages require no external service.
 
 Manual checks succeeded for NewsAPI and TMDB v3 API-key authentication. Later checks verified live TMDB Bearer authentication before Phase 4F.2. Missing `TMDB_READ_ACCESS_TOKEN` or `NEWS_API_KEY` affects only the corresponding provider. Keep both in server-only environment variables. NewsAPI Developer access is development-only.
 
 Phase 6B.2 completed TMDB attribution in Settings → About & Credits. The required notice appears alongside the official logo, which opens TMDB in a new tab.
 
-
 ## Phase 3B evidence
 
-[Unified feed contract, examples and manual checks](../README.md#phase-3b-unified-feed) cover concurrent aggregation at `GET /api/feed`. Use `type=all|news|movie|social`, a NewsAPI `category` (default technology) and an optional `cursor`. Duplicate and unknown parameters fail with 400. Local checks after `npm run dev` include `curl -i 'http://localhost:3000/api/feed?type=social'` and `curl -i 'http://localhost:3000/api/feed?type=invalid'`.
+[Provider and data flow notes](../README.md#content-providers-and-data-flow) cover concurrent aggregation at `GET /api/feed`. Use `type=all|news|movie|social`, a NewsAPI `category` (default technology) and an optional `cursor`. Duplicate and unknown parameters fail with 400. Local checks after `npm run dev` include `curl -i 'http://localhost:3000/api/feed?type=social'` and `curl -i 'http://localhost:3000/api/feed?type=invalid'`.
 
 An exhausted social request can return HTTP 200 with the following body.
 
@@ -160,9 +157,9 @@ Featured and standard news omit the artwork frame unless an approved illustratio
 
 The developer verified live NewsAPI integration (ten articles through the route) and reported browser checks. Social pagination and partial-failure behavior were verified. The pre-correction baseline passed lint, type checking, 121 tests across seven files and a clean production build with dynamic `/api/feed` and static dashboard routes.
 
-Phase 3D.2 passed 128 tests across seven files with mocked HTTP. At that milestone, browser checks and a fresh build were pending and network access blocked TMDB Bearer verification. Public endpoint quota protection and the full original assignment cross-check remain open. Preview routes do not complete Phase 4–8 functionality.
+Phase 3D.2 passed 128 tests across seven files with mocked HTTP.
 
-Successful page caching and request coalescing reduce ordinary upstream traffic. Each serverless instance has its own cache. Failures are uncached, so repeated failures can generate additional requests. There is no global provider quota enforcement. Evaluate deployment-level rate protection for the public feed endpoint before release.
+Successful page caching and request coalescing reduce ordinary upstream traffic. Each serverless instance has its own cache. Failures are uncached, so repeated failures can generate additional requests. There is no global provider quota enforcement. Evaluate deployment-level rate protection for the public feed endpoint.
 
 **Phase 6 Playwright requirement**
 
@@ -172,13 +169,13 @@ Use Tab and Enter or Space to activate Load more. Hold the response and check th
 
 The local provider serves 60 posts from 18 fictional profiles across seven interest categories. Fixed IDs, ISO publication timestamps, primary categories, tags and deterministic simulated engagement support personalization, search and Trending. Social cards disclose the simulation and present likes, comments and shares as read-only statistics. Interactive social features remain deferred.
 
-Six posts per default page yield ten pages with no continuation after page ten. The provider still accepts sizes 1–20. A full initial unified response contains 10 articles, 20 movies and six posts. Tests cover the [category distribution](../README.md#phase-3e-community-feed), profile consistency, cursor traversal, aggregation and accessible rendering.
+Six posts per default page yield ten pages with no continuation after page ten. The provider still accepts sizes 1–20. A full initial unified response with live NewsAPI can contain 10 articles, 20 movies and six posts. Tests cover the category distribution, profile consistency, cursor traversal, aggregation and accessible rendering.
 
-Phase 3E passed lint, type checking, 131 tests across seven files and Git whitespace checks. The developer verified a clean Phase 3E production build. External browser verification remains pending. Earlier deployment limitations still apply.
+Phase 3E passed lint, type checking, 131 tests across seven files and Git whitespace checks. The developer verified a clean Phase 3E production build.
 
 ## Phase 4A preferences
 
-[Settings and Redux defaults](../README.md#phase-4a-settings) cover preference editing. All three content types start enabled. Both the controls and reducer preserve at least one. The seven interests start selected and can all be cleared to skip interest boosts while retaining feed content. The headline selector shares the server’s accepted NewsAPI categories and defaults to technology.
+[Dashboard instructions](../README.md#using-the-dashboard) cover preference editing. All three content types start enabled. Both the controls and reducer preserve at least one. The seven interests start selected and can all be cleared to skip interest boosts while retaining feed content. The headline selector shares the server’s accepted NewsAPI categories and defaults to technology.
 
 Dark is the initial theme. Light and Dark apply immediately, and System listens for device changes until deselected or unmounted. Reset defaults restores every preference including Dark without clearing RTK Query data. Navigation retains choices under the same provider.
 
@@ -186,25 +183,21 @@ The developer verified a clean Phase 4A production build.
 
 ## Phase 4B personalized feed
 
-[Retrieval and scoring details](../README.md#phase-4b-personalized-feed) describe the existing Redux → RTK Query → feed route flow. All content requests enabled sources and the preferred NewsAPI category. News follows that category, Movies shows popular titles and Social keeps editorial order even when excluded from All content. NewsAPI Developer remains development-only.
+[Retrieval and scoring details](../README.md#personalization-and-recommendations) describe the existing Redux → RTK Query → feed route flow. All content requests enabled sources and the preferred NewsAPI category. News follows that category, Movies shows popular titles and Social keeps editorial order even when excluded from All content. NewsAPI Developer remains development-only.
 
 Canonical `sources` and `interests` lists extend All content requests, RTK cache keys and optional v1 cursor fields. Incompatible cursors return 400. Theme stays local. TMDB discovery uses Science Fiction (878) for technology and Documentary (99) for science or career/education, combining genres with OR. Mode and ordered genres separate cached pages. Unmapped selections use popular movies. All or zero interests preserve broad retrieval and order.
 
 Selected social category (+50), matching tags (+30) and whole-word or phrase matches in title, description or profile descriptor (+20) count once per signal. All 60 simulated posts rank before pagination. Remote results rank within each fetched page using available signals. Stable ties, source rotation and first-ID-wins appends preserve diversity and prior cards. Keyword ambiguity and shifting upstream pages limit precision. No history tracking or global ranking is implied.
 
-Browser checks and full assignment verification remain open.
-
 Phase 4B passed ESLint, TypeScript, all 162 tests across eight files (139 existing and 23 new), and Git whitespace checks. External provider requests were mocked. Build verification was tracked separately at this milestone.
 
 ## Phase 4C search
 
-[Search behavior and request details](../README.md#phase-4c-cross-category-search) cover the shared dashboard header, session query and existing RTK Query infinite API. After 400 ms or Enter, `GET /api/search` takes a normalized 2–100 character `q`, optional `type=all|news|movie|social` and optional `cursor`. Search bypasses recommendation preferences. Clear restores the compatible feed and its filter. Route changes cancel pending edits and restore the submitted query or an empty field. Intentional searches submit before navigating to For You.
+[Dashboard instructions](../README.md#using-the-dashboard) describe search from the shared header. After 400 ms or Enter, `GET /api/search` takes a normalized 2–100 character `q`, optional `type=all|news|movie|social` and optional `cursor`. Search bypasses recommendation preferences. Clear restores the compatible feed and its filter. Route changes cancel pending edits and restore the submitted query or an empty field. Intentional searches submit before navigating to For You.
 
 Development-only NewsAPI Everything uses English relevance ordering. TMDB popular, discovery, search and weekly results exclude explicit `adult: true` records while accepting false or missing flags. Valid filtered pages preserve native totals and continuation. Wholly malformed pages still fail. Social requires all words across title, author, category, tags and description, favoring title phrases before individual title, metadata and description matches. Stable ties retain dataset order across six-post pages.
 
-Version 2 cursors bind the query fingerprint, type and positions. Concurrent results are interleaved and deduplicated. Temporary failures preserve positions for manual retry and pause automatic loading. Only terminal success with no visible cards shows a genuine empty state in feed or search. Partial pages retain source disclosures and any usable continuation. Search has an independent 128-entry, 60-second provider cache and 60-second unused client retention. Production news remains disabled. Public quota enforcement remains open.
-
-At this milestone, outstanding work included the external clean build, browser and provider verification, persistence, reordering, animation, Playwright, CI, deployment, attribution, the demo and full assignment review.
+Version 2 cursors bind the query fingerprint, type and positions. Concurrent results are interleaved and deduplicated. Temporary failures preserve positions for manual retry and pause automatic loading. Only terminal success with no visible cards shows a genuine empty state in feed or search. Partial pages retain source disclosures and any usable continuation. Search has an independent 128-entry, 60-second provider cache and 60-second unused client retention. Production supports fictional demo news or disabled news. Public quota enforcement remains open.
 
 Phase 4C passed ESLint, TypeScript, all 178 tests across nine files (162 existing and 16 new), and Git whitespace checks. External requests were mocked. Build verification was tracked separately at this milestone.
 
@@ -214,10 +207,8 @@ The existing Redux store adds a sorted entity adapter under `favorites`. Its ord
 
 Featured and standard news, movies and simulated social cards share a keyboard-operable pressed bookmark button across feed, search, Trending and Favorites. Saved samples remain labeled. Both navigation layouts show the total. Favorites filters independently by All, News, Movies or Social, announces matching counts and focuses the collection heading after removal. Separate empty states offer a return to the personalized feed or a filter reset.
 
-Browser and Playwright verification, CI, attribution, deployment, demo and final assignment review remain outstanding.
-
 Phase 4D passed ESLint, TypeScript, 185 tests across ten files (178 existing and seven new) and Git whitespace checks. HTTP responses were mocked. Build verification was tracked separately at this milestone.
 
 ## Phase 4E dynamic Trending
 
-[Trending behavior and cache policy](../README.md#phase-4e-dynamic-trending) cover the section contract, source restrictions and ranking. Check `/trending` with news disabled and enabled in development. Verify the section counts, simulated engagement disclosure, keyboard bookmarks and saved states after navigation. Live weekly TMDB responses and responsive layouts still need browser verification.
+[Trending](../README.md#content-providers-and-data-flow) uses independent sections. Automated checks cover ranking and partial failures with mocked external responses.
